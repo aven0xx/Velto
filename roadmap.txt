@@ -80,3 +80,96 @@ TO REVIEW
 
 12. Roadmap
    - Keep this file up to date as items are done.
+
+================================================================================
+IDEAS (accepted)
+================================================================================
+New features approved for the roadmap. Like everything in Velto, each one must be
+individually toggleable (commands.yml / config.yml).
+
+Teleportation & spawn
+
+I1. Automatic spawn teleport
+   - config.yml options spawn.on-first-join / spawn.on-join / spawn.on-respawn to send
+     the player to spawn on first join, on every join and/or on respawn after death.
+   - First join detected through UserdataManager (no userdata file yet).
+
+I2. New-player welcome
+   - Server-wide welcome message on first join (lang.yml).
+   - Optional starter kit given automatically (first-join-kit in config.yml), reusing
+     KitManager.
+
+I3. /tpahere, /tpacancel, /tptoggle
+   - /tpahere <player>: ask a player to come to you.
+   - /tpacancel: cancel your outgoing request.
+   - /tptoggle: refuse all incoming TPA requests.
+   - Built on TpaManager.
+
+I4. Optional per-warp permission
+   - velto.warp.<name>, same pattern as the per-kit permission (velto.kit.<kit>), to
+     restrict some warps to some ranks.
+
+Communication
+
+I5. Configurable info commands
+   - /discord, /rules, /site... declared in commands.yml, each showing a lang.yml
+     message (clickable/hover segments supported).
+
+I6. /msgtoggle and /socialspy
+   - /msgtoggle: block all incoming private messages.
+   - /socialspy: staff can see private messages.
+   - Built on MsgManager.
+
+I7. /seen <player>
+   - Shows last seen (or "online") and first join date.
+   - Store first-join / last-quit timestamps in userdata.
+
+Economy
+
+I8. Leaderboard placeholders
+   - %velto_baltop_name_<n>%, %velto_baltop_balance_<n>%, %velto_baltop_rank% for
+     holograms/scoreboards.
+   - Backed by a cached ranking (getSortedBalances() scans every userdata file, so it
+     must not run on every placeholder request).
+
+I9. Optional economy costs
+   - cost: <amount> on kits (kits.yml), warps and /home; only applied when the economy
+     module is enabled.
+
+Player utilities
+
+I10. /invsee <player>
+   - Open another online player's inventory, same pattern as /enderchest <player>
+     (velto.invsee).
+
+Developer API & integration
+
+I11. Public Bukkit events
+   - VeltoAfkChangeEvent, VeltoTeleportEvent (cancellable), VeltoBalanceChangeEvent,
+     VeltoKitClaimEvent, so other plugins can react to (or block) Velto actions
+     without a hard dependency.
+
+I12. Multiple language files
+   - lang_en.yml, lang_fr.yml... with the server language chosen in config.yml.
+
+I13. MiniMessage support in lang.yml (Paper)
+   - <gradient>, <hover>, <click>... on the Paper jar.
+   - Depends on TO REVIEW item 7 (message rendering SPI / Adventure migration).
+
+Storage
+
+I14. Optional MySQL / SQLite storage for player data
+   - For server networks. Heavy: keep YAML as the default and make SQL fully optional.
+
+================================================================================
+LATER
+================================================================================
+Ideas kept for later, not planned yet.
+
+L1. /paytoggle and transaction log
+   - /paytoggle: refuse incoming payments.
+   - Optional transaction log (who paid/received what) for disputes.
+
+L2. Update checker
+   - Check GitHub Releases for a newer version; notify the console and admins on join.
+     Toggleable in config.yml.
