@@ -1,48 +1,9 @@
-plugins {
-    id 'java'
-    id 'com.github.johnrengelman.shadow' version '8.1.1'
+// Shared code and default resources, compiled against the Spigot API (the lowest common
+// denominator). Shaded into both server jars; never installed on its own.
+dependencies {
+    compileOnly libs.spigot.api
 }
 
 jar {
-    archiveBaseName.set('Velto-common')
-}
-
-repositories {
-    mavenCentral()
-    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
-    maven { url = 'https://repo.helpch.at/releases/' } // PlaceholderAPI
-    maven { url = 'https://jitpack.io' }
-}
-
-dependencies {
-    // Core API for Spigot plugin development
-    compileOnly 'org.spigotmc:spigot-api:1.21.8-R0.1-SNAPSHOT'
-
-    // If you use PlaceholderAPI in common as well:
-    compileOnly 'me.clip:placeholderapi:2.11.6'
-
-    // Vault economy API, for the optional Vault hook.
-    // Exclude its ancient transitive org.bukkit:bukkit — we already provide the
-    // Bukkit API via spigot-api, and keeping both conflicts on the same capability.
-    compileOnly('com.github.MilkBowl:VaultAPI:1.7') {
-        exclude group: 'org.bukkit', module: 'bukkit'
-    }
-}
-
-tasks {
-    shadowJar {
-        archiveBaseName.set('Velto-common')
-        archiveClassifier.set('') // matches jar name
-        // No relocate
-    }
-}
-
-artifacts {
-    shadowJar
-}
-
-// ---- ADD THIS BLOCK TO FORCE SHADOWJAR AS DEFAULT ----
-configurations {
-    apiElements.outgoing.artifact(tasks.shadowJar)
-    runtimeElements.outgoing.artifact(tasks.shadowJar)
+    archiveBaseName = 'Velto-common'
 }

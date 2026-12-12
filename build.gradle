@@ -1,25 +1,75 @@
+plugins {
+    alias(libs.plugins.shadow) apply false
+}
+
 allprojects {
     group = 'Velto'
     version = '0.8-Recode'
 
     repositories {
         mavenCentral()
-        maven { url = 'https://repo.papermc.io/repository/maven-public/' } // For Paper
-        maven { url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/' } // For Spigot
+        maven { url = 'https://repo.papermc.io/repository/maven-public/' } // Paper
+        maven { url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/' } // Spigot
+        maven { url = 'https://repo.helpch.at/releases/' } // PlaceholderAPI
+        maven { url = 'https://jitpack.io' } // VaultAPI
     }
 }
 
 // Every module compiles for Java 21 (the bytecode level the supported servers run), whatever
 // JDK launches Gradle. Bump this, and the CI workflow's JDK, together.
+// Versions live in gradle/libs.versions.toml.
 subprojects {
-    plugins.withId('java') {
-        java {
-            toolchain {
-                languageVersion = JavaLanguageVersion.of(21)
-            }
+    apply plugin: 'java'
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
         }
-        tasks.withType(JavaCompile).configureEach {
-            options.encoding = 'UTF-8'
+    }
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+
+    dependencies {
+        // Optional soft dependencies, provided by the server when installed.
+        compileOnly libs.placeholderapi
+        // Exclude VaultAPI's ancient transitive org.bukkit:bukkit: the Bukkit API already
+        // comes from spigot-api / paper-api, and both conflict on the same capability.
+        compileOnly(libs.vault) {
+            exclude group: 'org.bukkit', module: 'bukkit'
+        }
+    }
+}
+
+// The two server jars (Velto-paper, Velto-bukkit): common's classes and resources are shaded
+// in, and the plugin descriptor gets the version.
+configure([project(':paper'), project(':bukkit')]) {
+    apply plugin: 'com.github.johnrengelman.shadow'
+
+    dependencies {
+        implementation project(':common')
+    }
+
+    tasks.named('jar') {
+        archiveBaseName = "Velto-${project.name}module"
+    }
+
+    tasks.named('shadowJar') {
+        archiveBaseName = "Velto-${project.name}"
+        archiveClassifier = '' // no "-all"
+        mergeServiceFiles()
+    }
+
+    tasks.named('build') {
+        dependsOn 'shadowJar'
+    }
+
+    tasks.named('processResources') {
+        filteringCharset = 'UTF-8'
+        inputs.property('version', project.version)
+
+        filesMatching(['plugin.yml', 'paper-plugin.yml']) {
+            expand(version: project.version.toString())
         }
     }
 }

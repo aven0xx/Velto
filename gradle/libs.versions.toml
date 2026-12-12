@@ -1,0 +1,15 @@
+# Every dependency and plugin version of the build, in one place.
+[versions]
+minecraft-api = "1.21.8-R0.1-SNAPSHOT"
+placeholderapi = "2.11.6"
+vault = "1.7"
+shadow = "8.1.1"
+
+[libraries]
+spigot-api = { module = "org.spigotmc:spigot-api", version.ref = "minecraft-api" }
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "minecraft-api" }
+placeholderapi = { module = "me.clip:placeholderapi", version.ref = "placeholderapi" }
+vault = { module = "com.github.MilkBowl:VaultAPI", version.ref = "vault" }
+
+[plugins]
+shadow = { id = "com.github.johnrengelman.shadow", version.ref = "shadow" }
