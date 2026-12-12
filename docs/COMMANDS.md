@@ -43,15 +43,15 @@ public abstract class BaseCommand {
 
 ## How a command gets from `/foo` to a `BaseCommand`
 
-1. `CommandManager.registerAllCommands()` (per-platform) calls a private `register(name,
-   Supplier<BaseCommand>)` for every command.
-2. `register()` first checks `CommandUtil.isEnabled(name)` — if `commands.yml` has
+1. `CommandManager.registerAllCommands(registrar)` (per-platform) calls
+   `registrar.registerEnabled(name, Supplier<BaseCommand>)` for every command
+   (`CommandRegistrar`, in `common/.../platform/`).
+2. `registerEnabled()` first checks `CommandUtil.isEnabled(name)` — if `commands.yml` has
    `<name>.enabled: false`, the command is never constructed or registered at all (not
    even hidden — genuinely absent). This check only runs once, at startup.
-3. Otherwise it constructs the command and calls `DynamicCommandRegistrar.registerCommand(name,
-   command)`, then again for every alias from `CommandUtil.getAliases(name)` — **the
+3. Otherwise it constructs the command and calls `register(name, command)`, then again for every alias from `CommandUtil.getAliases(name)` — **the
    same `BaseCommand` instance** is registered under all of its names.
-4. The platform-specific registrar wires `execute`/`complete`/`canUse` into whatever
+4. The platform's registrar (`PaperCommandRegistrar` / `BukkitCommandRegistrar`) wires `execute`/`complete`/`canUse` into whatever
    the server's command API expects (see [ARCHITECTURE.md](ARCHITECTURE.md) for why
    this differs between Paper and Bukkit).
 

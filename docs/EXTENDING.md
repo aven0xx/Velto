@@ -39,13 +39,16 @@ that heavier case).
        }
    }
    ```
-   If it needs a Paper-only API (like `AnvilCommand`'s `Player#openAnvil`), put it in
-   `paper/src/main/java/com/aven0x/VeltoPaper/commands/` instead — it'll only ever be
-   registered by Paper's `CommandManager`.
+   Every command lives in `common`, Paper-only ones included. If it needs an API only
+   one platform has (like `AnvilCommand` opening an anvil), add a method to
+   `CommandAbstraction` (`common/.../platform/`), implement it in
+   `PaperCommandAbstraction` and `BukkitCommandAbstraction`, and call it through
+   `CommandAbstractions.get()`. Never import `paper` classes from `common`.
 2. **Register it** in `paper/.../managers/CommandManager.java` **and**
-   `bukkit/.../managers/CommandManager.java` (unless it's Paper-only):
+   `bukkit/.../managers/CommandManager.java` (only Paper's for a Paper-only bonus
+   command):
    ```java
-   register("foo", FooCommand::new);
+   r.registerEnabled("foo", FooCommand::new);
    ```
    Both files use a wildcard import (`com.aven0x.Velto.commands.*`), so a new class in
    `common/commands` resolves automatically — no import line needed.
@@ -199,7 +202,7 @@ rather than only admin-edited.
 
 For a plain new command:
 
-- [ ] `BaseCommand` subclass in `common/commands` (or `paper/commands` if Paper-only)
+- [ ] `BaseCommand` subclass in `common/commands` (platform-only actions through `CommandAbstraction`)
 - [ ] Registered in both `CommandManager`s (or just Paper's)
 - [ ] Entry in `commands.yml`
 - [ ] Messages in `lang.yml`

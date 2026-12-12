@@ -1,7 +1,8 @@
-package com.aven0x.VeltoBukkit.utils;
+package com.aven0x.VeltoBukkit.platform;
 
 import com.aven0x.Velto.VeltoPlugin;
 import com.aven0x.Velto.commands.BaseCommand;
+import com.aven0x.Velto.platform.CommandRegistrar;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandMap;
@@ -11,28 +12,35 @@ import org.bukkit.command.defaults.BukkitCommand;
 import java.lang.reflect.Field;
 import java.util.List;
 
-public class DynamicCommandRegistrar {
+/**
+ * {@link CommandRegistrar} on the server's CommandMap, reached by reflection (Spigot has no
+ * public API to register commands that are not declared in plugin.yml).
+ */
+public final class BukkitCommandRegistrar implements CommandRegistrar {
 
-    private static CommandMap commandMap;
+    private final CommandMap commandMap;
 
-    static {
+    public BukkitCommandRegistrar() {
+        CommandMap map = null;
         try {
             Field field = Bukkit.getServer().getClass().getDeclaredField("commandMap");
             field.setAccessible(true);
-            commandMap = (CommandMap) field.get(Bukkit.getServer());
+            map = (CommandMap) field.get(Bukkit.getServer());
         } catch (Exception e) {
             Bukkit.getLogger().severe("[Velto] FATAL: Could not access CommandMap via reflection. No commands will be registered!");
             e.printStackTrace();
         }
+        this.commandMap = map;
     }
 
-    public static void registerCommand(String alias, BaseCommand command) {
+    @Override
+    public void register(String label, BaseCommand command) {
         if (commandMap == null) return;
 
-        Command cmd = new BukkitCommand(alias) {
+        Command cmd = new BukkitCommand(label) {
             @Override
-            public boolean execute(CommandSender sender, String label, String[] args) {
-                return command.execute(sender, label, args);
+            public boolean execute(CommandSender sender, String usedLabel, String[] args) {
+                return command.execute(sender, usedLabel, args);
             }
 
             @Override

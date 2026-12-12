@@ -1,10 +1,11 @@
-package com.aven0x.VeltoPaper.commands;
+package com.aven0x.Velto.commands;
 
-import com.aven0x.Velto.commands.BaseCommand;
+import com.aven0x.Velto.platform.CommandAbstractions;
 import com.aven0x.Velto.utils.LangUtil;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+/** /anvil. Only registered on Paper: opening an anvil goes through {@link CommandAbstractions}. */
 public class AnvilCommand extends BaseCommand {
     public AnvilCommand() {
         super("anvil");
@@ -25,8 +26,9 @@ public class AnvilCommand extends BaseCommand {
             return true;
         }
 
-        player.openAnvil(null, true);
-        LangUtil.send(player, "opened-anvil");
+        if (CommandAbstractions.get().openAnvil(player)) {
+            LangUtil.send(player, "opened-anvil");
+        }
         return true;
     }
 }

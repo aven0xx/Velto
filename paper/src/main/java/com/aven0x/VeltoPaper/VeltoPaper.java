@@ -15,6 +15,7 @@ import com.aven0x.Velto.managers.PlaceholderManager;
 import com.aven0x.Velto.managers.TeleportManager;
 import com.aven0x.Velto.managers.UserdataManager;
 import com.aven0x.Velto.managers.WarpManager;
+import com.aven0x.Velto.platform.CommandAbstractions;
 import com.aven0x.Velto.platform.Messengers;
 import com.aven0x.Velto.platform.Schedulers;
 import com.aven0x.Velto.utils.AfkPositionStorage;
@@ -25,7 +26,8 @@ import com.aven0x.VeltoPaper.managers.ChatManager;
 import com.aven0x.VeltoPaper.managers.CommandManager;
 import com.aven0x.VeltoPaper.platform.AdventureMessenger;
 import com.aven0x.VeltoPaper.platform.FoliaScheduler;
-import com.aven0x.VeltoPaper.utils.DynamicCommandRegistrar;
+import com.aven0x.VeltoPaper.platform.PaperCommandAbstraction;
+import com.aven0x.VeltoPaper.platform.PaperCommandRegistrar;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -40,6 +42,7 @@ public class VeltoPaper extends JavaPlugin {
         VeltoPlugin.set(this);
         Schedulers.set(new FoliaScheduler(this));
         Messengers.set(new AdventureMessenger());
+        CommandAbstractions.set(new PaperCommandAbstraction());
 
         Bukkit.getLogger().info("[Velto] has been enabled");
         Bukkit.getLogger().info("[Velto] Paper detected. All features enabled.");
@@ -64,8 +67,7 @@ public class VeltoPaper extends JavaPlugin {
 
         // Register commands via Paper's native lifecycle API (no reflection)
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
-            DynamicCommandRegistrar.setRegistrar(event.registrar());
-            CommandManager.registerAllCommands();
+            CommandManager.registerAllCommands(new PaperCommandRegistrar(event.registrar()));
         });
 
         // Register listeners

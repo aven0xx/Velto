@@ -67,7 +67,7 @@ All five below are pure `ConcurrentHashMap`/`Set`-backed, not persisted (see
 |---|---|
 | `ServerUtil` | `isPaper()` — runtime Paper detection via `Class.forName` probing, used where shared `common` code needs to branch without a compile-time Paper dependency. |
 | `PlayerUtil` | `isVanished(player)` — metadata-based check compatible with EssentialsX/SuperVanish-style vanish plugins. Used to suppress AFK/chat broadcasts for vanished players. |
-| `DynamicCommandRegistrar` (platform-specific: `paper`/`bukkit`) | Wires a `BaseCommand` into the server's actual command dispatch — Brigadier on Paper, reflection into `CommandMap` on Bukkit. See [ARCHITECTURE.md](ARCHITECTURE.md). |
+| `CommandRegistrar` (interface in `common`; `PaperCommandRegistrar` / `BukkitCommandRegistrar`) | Wires a `BaseCommand` into the server's actual command dispatch — Brigadier on Paper, reflection into `CommandMap` on Bukkit. See [ARCHITECTURE.md](ARCHITECTURE.md). |
 
 ## Integrations (`common/.../integrations/`)
 

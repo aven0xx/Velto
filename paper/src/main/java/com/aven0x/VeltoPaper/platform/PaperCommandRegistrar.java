@@ -1,6 +1,7 @@
-package com.aven0x.VeltoPaper.utils;
+package com.aven0x.VeltoPaper.platform;
 
 import com.aven0x.Velto.commands.BaseCommand;
+import com.aven0x.Velto.platform.CommandRegistrar;
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -11,30 +12,29 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Paper-native command registrar using Paper's BasicCommand API and LifecycleEvents.
- * Set the registrar before calling registerCommand via setRegistrar().
+ * {@link CommandRegistrar} on Paper's BasicCommand API. Built from the registrar of the
+ * {@code LifecycleEvents.COMMANDS} event (no reflection).
  */
 @SuppressWarnings("UnstableApiUsage")
-public class DynamicCommandRegistrar {
+public final class PaperCommandRegistrar implements CommandRegistrar {
 
-    private static Commands registrar;
+    private final Commands registrar;
 
-    public static void setRegistrar(Commands registrar) {
-        DynamicCommandRegistrar.registrar = registrar;
+    public PaperCommandRegistrar(Commands registrar) {
+        this.registrar = registrar;
     }
 
-    public static void registerCommand(String alias, BaseCommand command) {
-        if (registrar == null) return;
-
-        registrar.register(alias, new BasicCommand() {
+    @Override
+    public void register(String label, BaseCommand command) {
+        registrar.register(label, new BasicCommand() {
             @Override
             public void execute(@NotNull CommandSourceStack source, @NotNull String[] args) {
-                command.execute(source.getSender(), alias, args);
+                command.execute(source.getSender(), label, args);
             }
 
             @Override
             public @NotNull Collection<String> suggest(@NotNull CommandSourceStack source, @NotNull String[] args) {
-                List<String> completions = command.complete(source.getSender(), alias, args);
+                List<String> completions = command.complete(source.getSender(), label, args);
                 return completions != null ? completions : List.of();
             }
 

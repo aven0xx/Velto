@@ -15,6 +15,7 @@ import com.aven0x.Velto.managers.PlaceholderManager;
 import com.aven0x.Velto.managers.TeleportManager;
 import com.aven0x.Velto.managers.UserdataManager;
 import com.aven0x.Velto.managers.WarpManager;
+import com.aven0x.Velto.platform.CommandAbstractions;
 import com.aven0x.Velto.platform.Messengers;
 import com.aven0x.Velto.platform.Schedulers;
 import com.aven0x.Velto.utils.AfkPositionStorage;
@@ -24,6 +25,8 @@ import com.aven0x.Velto.utils.LangUtil;
 import com.aven0x.Velto.utils.ServerUtil;
 import com.aven0x.VeltoBukkit.managers.ChatManager;
 import com.aven0x.VeltoBukkit.managers.CommandManager;
+import com.aven0x.VeltoBukkit.platform.BukkitCommandAbstraction;
+import com.aven0x.VeltoBukkit.platform.BukkitCommandRegistrar;
 import com.aven0x.VeltoBukkit.platform.BukkitMessenger;
 import com.aven0x.VeltoBukkit.platform.BukkitSchedulerAdapter;
 import org.bukkit.Bukkit;
@@ -38,6 +41,7 @@ public class VeltoBukkit extends JavaPlugin {
         VeltoPlugin.set(this);
         Schedulers.set(new BukkitSchedulerAdapter(this));
         Messengers.set(new BukkitMessenger());
+        CommandAbstractions.set(new BukkitCommandAbstraction());
 
         // Detect server type (Spigot vs Paper)
         if (ServerUtil.isPaper()) {
@@ -67,7 +71,7 @@ public class VeltoBukkit extends JavaPlugin {
         new ChatManager(this);
 
         // Register commands
-        CommandManager.registerAllCommands();
+        CommandManager.registerAllCommands(new BukkitCommandRegistrar());
 
         // Register listeners
         getServer().getPluginManager().registerEvents(new GodListener(), this);

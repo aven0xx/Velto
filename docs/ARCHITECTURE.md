@@ -12,47 +12,48 @@ installs exactly one of the two jars.
 Velto/
 ├── common/   shared code — targets the (lowest common denominator) Bukkit/Spigot API
 │   └── src/main/java/com/aven0x/Velto/
-│       ├── commands/       nearly every /command (extends BaseCommand)
+│       ├── commands/       every /command (extends BaseCommand), Paper-only ones included
 │       ├── managers/       stateful singletons (TeleportManager, UserdataManager, EconomyManager, ...)
 │       ├── listeners/      Bukkit event listeners
 │       ├── integrations/   optional soft-dependency hooks (Vault)
 │       ├── platform/       the platform SPIs: scheduler (VeltoScheduler, VeltoTask, Schedulers — see FOLIA.md)
-│       │                   and messaging (VeltoMessenger, TextPart, Messengers)
+│       │                   messaging (VeltoMessenger, TextPart, Messengers) and commands
+│       │                   (CommandRegistrar, CommandAbstraction, CommandAbstractions)
 │       └── utils/          stateless/static helpers (LangUtil, ColorUtil, ConfigUtil, CommandUtil, ...)
 ├── bukkit/   Bukkit/Spigot entry point (com.aven0x.VeltoBukkit.VeltoBukkit)
 │   └── src/main/java/com/aven0x/VeltoBukkit/
-│       ├── managers/CommandManager.java       registers every command
+│       ├── managers/CommandManager.java       the commands Spigot registers
 │       ├── managers/ChatManager.java          legacy chat formatting (AsyncPlayerChatEvent)
 │       ├── platform/BukkitSchedulerAdapter.java  VeltoScheduler on the classic BukkitScheduler
 │       ├── platform/BukkitMessenger.java      VeltoMessenger on BungeeCord chat + Bukkit boss bars
-│       └── utils/DynamicCommandRegistrar.java reflection-based command registration
+│       ├── platform/BukkitCommandRegistrar.java  CommandRegistrar via reflection into the CommandMap
+│       └── platform/BukkitCommandAbstraction.java  CommandAbstraction on Spigot
 ├── paper/    Paper entry point (com.aven0x.VeltoPaper.VeltoPaper)
 │   └── src/main/java/com/aven0x/VeltoPaper/
-│       ├── commands/AnvilCommand.java         Paper-only (needs Paper's openAnvil API)
-│       ├── managers/CommandManager.java       registers every command (+ anvil)
+│       ├── managers/CommandManager.java       the commands Paper registers (+ bonus /anvil)
 │       ├── managers/ChatManager.java          Adventure-based chat formatting (AsyncChatEvent)
 │       ├── platform/FoliaScheduler.java       VeltoScheduler on Folia's region schedulers
 │       ├── platform/AdventureMessenger.java   VeltoMessenger on Adventure
-│       └── utils/DynamicCommandRegistrar.java Brigadier-based command registration
+│       ├── platform/PaperCommandRegistrar.java  CommandRegistrar on Paper's Brigadier lifecycle API
+│       └── platform/PaperCommandAbstraction.java  CommandAbstraction on Paper (openAnvil)
 ├── build.gradle           root: shared repos, blocks the root `build` task on purpose
 ├── settings.gradle        declares the 3 modules
 └── docs/                  you are here
 ```
 
-Both `bukkit/build.gradle` and `paper/build.gradle` declare `implementation
-project(':common')`. Each module (including `common` itself) separately declares its
-own `compileOnly` dependencies (Spigot/Paper API, PlaceholderAPI, VaultAPI) — Gradle's
-`compileOnly` scope is not transitive, so a class in `paper` that references a
-PlaceholderAPI/Vault type needs its own `compileOnly` entry even though `common`
-already declared one. This is why you'll see near-identical dependency blocks repeated
-across all three `build.gradle` files.
+The build is declared once. `gradle/libs.versions.toml` holds every dependency and plugin
+version; the root `build.gradle` sets the repositories, the Java 21 toolchain, the
+PlaceholderAPI/Vault `compileOnly` dependencies of every module, and the shadow /
+`processResources` setup of the two server jars (`implementation project(':common')`,
+descriptor expansion). Each module's own `build.gradle` only declares its server API:
+spigot-api for `common` and `bukkit`, paper-api for `paper`.
 
 **Building:** `./gradlew :bukkit:build` or `./gradlew :paper:build`. The root `build`
-task is deliberately overridden to throw (`build.gradle:14-18`) so `./gradlew build`
+task is deliberately overridden to throw (end of the root `build.gradle`) so `./gradlew build`
 can't silently build things in the wrong order or produce a jar nobody asked for.
 Output jars land in `bukkit/build/libs/` / `paper/build/libs/`.
 
-## Why split commands/managers into `common` but duplicate registration?
+## Commands: code in `common`, one `CommandManager` per platform
 
 Bukkit (pre-Paper) and Paper now have genuinely different, non-interoperable APIs for
 registering commands dynamically at runtime:
@@ -62,17 +63,27 @@ registering commands dynamically at runtime:
   `LifecycleEvents.COMMANDS` and registers each command as a `BasicCommand`. No
   reflection involved.
 - **Bukkit/Spigot** has no equivalent public API for registering commands that aren't
-  declared in `plugin.yml` ahead of time. `VeltoBukkit`'s `DynamicCommandRegistrar`
+  declared in `plugin.yml` ahead of time. `BukkitCommandRegistrar`
   reaches into the server's private `commandMap` field via reflection
   (`Field.setAccessible(true)`) and registers a raw `BukkitCommand` for each one. This
   is the standard (if inelegant) way plugins have done this on Bukkit for years.
 
-Because these two mechanisms are unrelated, each platform module owns its own
-`CommandManager` (which just calls `register(name, Ctor::new)` for every command) and
-its own `DynamicCommandRegistrar`. The actual command *logic* (`BaseCommand`
-subclasses) lives once in `common` and is handed to whichever registrar is active —
-see [COMMANDS.md](COMMANDS.md) for how a `BaseCommand` is registration-agnostic
-(it only needs `execute`/`complete`/`canUse`, which both registrars call identically).
+Both mechanisms implement one interface from `common`, `CommandRegistrar`
+(`PaperCommandRegistrar`, `BukkitCommandRegistrar`). Its `registerEnabled(name,
+Ctor::new)` applies `commands.yml` (enabled flag, aliases) the same way on both.
+
+Each platform keeps its own `CommandManager`, on purpose: both register the same
+commands, and Paper's also registers the Paper-only bonus commands (today `/anvil`). The
+command *code* (`BaseCommand` subclasses, bonus commands included) lives only in `common`
+— see [COMMANDS.md](COMMANDS.md) for how a `BaseCommand` is registration-agnostic (it only
+needs `execute`/`complete`/`canUse`, which both registrars call identically).
+
+When a command needs an action only one platform can do, it calls `CommandAbstraction`
+(`CommandAbstractions.get()`), an interface in `common` implemented by
+`PaperCommandAbstraction` and `BukkitCommandAbstraction`. `common` never imports
+`paper`: the platform module installs its implementation in `onEnable`, as for the
+scheduler. Keep that interface small — plain Bukkit API calls that work everywhere stay
+direct calls in `common`.
 
 The same split exists for chat handling: Paper's `ChatManager` listens for the modern
 `AsyncChatEvent` and formats messages as Adventure `Component`s (via
@@ -82,8 +93,9 @@ near-identical (same `resolveChatFormat`/PlaceholderAPI-hook/join-quit-message l
 duplicated rather than shared because the event types and message types aren't
 interchangeable).
 
-`AnvilCommand` is Paper-only for the same reason: it uses `Player#openAnvil`, an API
-Spigot doesn't expose. `VeltoBukkit`'s `CommandManager` simply never registers it.
+`AnvilCommand` (in `common`) opens the anvil through
+`CommandAbstraction.openAnvil`: Paper implements it with `Player#openAnvil`, Spigot
+returns `false`, and only Paper's `CommandManager` registers `/anvil`.
 
 ## `VeltoPlugin`: the shared plugin handle
 
