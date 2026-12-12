@@ -12,15 +12,17 @@ installs exactly one of the two jars.
 Velto/
 ├── common/   shared code — targets the (lowest common denominator) Bukkit/Spigot API
 │   └── src/main/java/com/aven0x/Velto/
+│       ├── VeltoCore.java  the enable/disable sequence shared by both platforms
 │       ├── commands/       every /command (extends BaseCommand), Paper-only ones included
 │       ├── managers/       stateful singletons (TeleportManager, UserdataManager, EconomyManager, ...)
 │       ├── listeners/      Bukkit event listeners
 │       ├── integrations/   optional soft-dependency hooks (Vault)
 │       ├── platform/       the platform SPIs: scheduler (VeltoScheduler, VeltoTask, Schedulers — see FOLIA.md)
 │       │                   messaging (VeltoMessenger, TextPart, Messengers) and commands
-│       │                   (CommandRegistrar, CommandAbstraction, CommandAbstractions)
+│       │                   (CommandRegistrar, CommandAbstraction, CommandAbstractions),
+│       │                   and VeltoPlatform (what a platform module gives VeltoCore)
 │       └── utils/          stateless/static helpers (LangUtil, ColorUtil, ConfigUtil, CommandUtil, ...)
-├── bukkit/   Bukkit/Spigot entry point (com.aven0x.VeltoBukkit.VeltoBukkit)
+├── bukkit/   Bukkit/Spigot entry point (com.aven0x.VeltoBukkit.VeltoBukkit, a VeltoPlatform)
 │   └── src/main/java/com/aven0x/VeltoBukkit/
 │       ├── managers/CommandManager.java       the commands Spigot registers
 │       ├── managers/ChatManager.java          AsyncPlayerChatEvent + join/quit → ChatFormatter
@@ -28,7 +30,7 @@ Velto/
 │       ├── platform/BukkitMessenger.java      VeltoMessenger on BungeeCord chat + Bukkit boss bars
 │       ├── platform/BukkitCommandRegistrar.java  CommandRegistrar via reflection into the CommandMap
 │       └── platform/BukkitCommandAbstraction.java  CommandAbstraction on Spigot
-├── paper/    Paper entry point (com.aven0x.VeltoPaper.VeltoPaper)
+├── paper/    Paper entry point (com.aven0x.VeltoPaper.VeltoPaper, a VeltoPlatform)
 │   └── src/main/java/com/aven0x/VeltoPaper/
 │       ├── managers/CommandManager.java       the commands Paper registers (+ bonus /anvil)
 │       ├── managers/ChatManager.java          AsyncChatEvent + join/quit → ChatFormatter
@@ -101,8 +103,7 @@ returns `false`, and only Paper's `CommandManager` registers `/anvil`.
 `common`'s classes need a `JavaPlugin` instance (for `getDataFolder()`,
 `getLogger()`, the scheduler, etc.) but can't statically depend on `VeltoPaper` or
 `VeltoBukkit`. `VeltoPlugin` (`common/.../VeltoPlugin.java`) is a static holder:
-whichever platform's `onEnable()` runs calls `VeltoPlugin.set(this)` as its **very
-first line**, and every manager/util in `common` calls `VeltoPlugin.get()` instead of
+`VeltoCore.enable` calls `VeltoPlugin.set(plugin)` as its **very first line**, and every manager/util in `common` calls `VeltoPlugin.get()` instead of
 holding its own plugin reference.
 
 ## Scheduling: the `VeltoScheduler` SPI
@@ -139,28 +140,35 @@ Messages without placeholders are rendered once when `lang.yml` loads. Commands 
 
 ## Plugin lifecycle (`onEnable`)
 
-Both `VeltoPaper.onEnable()` and `VeltoBukkit.onEnable()` follow the same sequence
-(they're kept in lock-step manually — there's no shared base class):
+The enable/disable sequence lives once, in `common/.../VeltoCore.java`.
+`VeltoPaper.onEnable()` and `VeltoBukkit.onEnable()` are one line,
+`VeltoCore.enable(this, this)`: the plugin class implements `VeltoPlatform`
+(`common/.../platform/`), which gives the core its implementations (scheduler, messenger,
+command abstraction, chat listener) and the steps that need a platform-only API
+(startup log line, command registration). `onDisable()` is `VeltoCore.disable()`.
 
-1. `VeltoPlugin.set(this)`, immediately followed by `Schedulers.set(...)` (the platform's
-   `FoliaScheduler`/`BukkitSchedulerAdapter`) and `Messengers.set(...)`
-   (`AdventureMessenger`/`BukkitMessenger`) — all must happen before anything else
-   touches `VeltoPlugin.get()`, schedules work or loads `lang.yml`.
+`VeltoCore.enable` runs, in order:
+
+1. `VeltoPlugin.set(plugin)`, then `Schedulers.set(...)`, `Messengers.set(...)` and
+   `CommandAbstractions.set(...)` from the `VeltoPlatform` — all must happen before
+   anything else touches `VeltoPlugin.get()`, schedules work or loads `lang.yml`. Then the
+   startup log (`platform.logStartup()`).
 2. `saveDefaultConfig()` + `ConfigUtil.refreshCache()` — load `config.yml`, cache its values.
 3. Load the other shipped config files: `LangUtil.load()`, `CommandUtil.load()`,
-   `KitManager.load()`, `WarpManager.init(getDataFolder())`, `EconomyManager.load()`,
+   `KitManager.load()`, `WarpManager.init(dataFolder)`, `EconomyManager.load()`,
    `VaultHook.refresh()`.
 4. Construct core managers: `new TeleportManager()`, `new AutoMsgManager()` (+`.start()`),
-   `new ChatManager(this)` (self-registers its listeners).
-5. Register commands — platform-specific (Brigadier lifecycle event on Paper;
-   immediate `CommandManager.registerAllCommands()` call on Bukkit, since there's no
-   later lifecycle event to hook).
+   and register the platform chat listener (`platform.createChatListener(new
+   ChatFormatter())`).
+5. `platform.registerCommands()` — Brigadier lifecycle event on Paper; immediate
+   `CommandManager.registerAllCommands(...)` call on Bukkit, since there's no later
+   lifecycle event to hook.
 6. Register the remaining listeners (`GodListener`, `BackListener`, `ChatListener`,
-   `KitPreviewListener`, `UserdataListener`).
-7. `AfkManager` construction + listener registration, `PlaceholderManager.init()`,
+   `KitPreviewListener`).
+7. `AfkManager` listener registration, `PlaceholderManager.init()`,
    `AfkManager.start()`.
-8. `AfkPositionStorage.init(getDataFolder())`, `UserdataManager.init(getDataFolder())`
-   + `UserdataManager.startAutosave(...)`.
+8. `AfkPositionStorage.init(dataFolder)`, `UserdataManager.init(dataFolder)`
+   + `UserdataManager.startAutosave(...)`, then `UserdataListener`.
 
 The ordering matters in a few places: `ConfigUtil.refreshCache()` must run before
 anything reads a cached config value (nearly everything does, transitively);
@@ -172,7 +180,7 @@ up-to-date settings.
 
 ### `onDisable`
 
-Much shorter: `AfkManager.stop()`, `AutoMsgManager.stop()`,
+`VeltoCore.disable()`, much shorter: `AfkManager.stop()`, `AutoMsgManager.stop()`,
 `TeleportManager.getInstance().cancelAll()` (cancel pending countdowns),
 `UserdataManager.stopAutosave()`, then `Schedulers.cancelAllQuietly()` to stop in-flight
 async writers **before** the exclusive `UserdataManager.saveAll()` (synchronous — this is

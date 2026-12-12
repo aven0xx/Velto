@@ -67,14 +67,9 @@ that heavier case).
    ```
    velto.foo
    ```
-6. **Manually review, since you likely can't compile-check.** This sandbox's network
-   policy blocks the Paper/Spigot Maven repos, so a real `./gradlew :paper:build` may
-   not be runnable in an agent session — re-read the diff carefully, check permission
-   node names match exactly between the command class, `commands.yml`, and both
-   plugin manifests, and validate every YAML file parses (a quick `python3 -c "import
-   yaml; yaml.safe_load(open('...'))"` per file catches structural mistakes even
-   without a real build). Flag to whoever picks this up that a real build/CI pass is
-   still needed before merging.
+6. **Build it**: `./gradlew :paper:build :bukkit:build` (the GitHub Actions workflow runs
+   the same build on every push). Check that the permission node names match exactly
+   between the command class, `commands.yml` and `common/permissions.txt`.
 
 **Console support:** default to requiring `isPlayer()` unless the command's whole
 point is to act *on* another player from the console (admin commands like `/kill`,
@@ -138,9 +133,9 @@ as the simple/complex reference points, both documented in detail in
    `EconomyManager.load()` for the pattern) — **unless** it's meant to be pure runtime
    state with no shipped template, in which case follow `AfkPositionStorage`'s
    `file.createNewFile()` approach instead and don't commit an empty resource copy.
-3. **Wire init/load into both `onEnable()`s** (`VeltoPaper.java`,
-   `VeltoBukkit.java`), in the same relative order as the existing calls (config
-   loading before manager construction before command registration) — see
+3. **Wire init/load into `VeltoCore.enable`** (`common/.../VeltoCore.java`, shared by
+   both platforms), in the same relative order as the existing calls (config loading
+   before manager construction before command registration) — see
    [ARCHITECTURE.md](ARCHITECTURE.md#plugin-lifecycle-onenable).
 4. **Add a reload step to `ReloadCommand`** if the feature has config or file state
    that should refresh without a restart — wrap it in its own `try`/`catch` block,
@@ -183,7 +178,7 @@ safety explanation.
    `plugin.yml`, `dependencies.server.<Name> { load: BEFORE, required: false }` in
    `paper-plugin.yml` — this ensures it's already enabled by the time Velto's
    `onEnable` checks for it.
-4. **Call the registration/init from `onEnable`** (after whatever config controls it
+4. **Call the registration/init from `VeltoCore.enable`** (after whatever config controls it
    is loaded) and, if it should respond to config changes without a restart, from
    `ReloadCommand` too.
 
@@ -210,14 +205,13 @@ For a plain new command:
 - [ ] Console-support decision made deliberately, not by omission
 - [ ] Scheduling / thread-safety reviewed for Folia (SPI, `onOwningRegion`, snapshots) —
       see [FOLIA.md](FOLIA.md)
-- [ ] Manually reviewed for compile-correctness (imports, method signatures) since a
-      real build may not be runnable in-session
+- [ ] `./gradlew :paper:build :bukkit:build` passes (CI builds every push)
 
 For a new manager-backed feature, all of the above per command, plus:
 
 - [ ] Storage shape decided (config value / global file / per-player userdata /
       read-only admin file) and manager written to match
-- [ ] Init/load wired into both `onEnable()`s in the right order
+- [ ] Init/load wired into `VeltoCore.enable` in the right order
 - [ ] Reload step added to `ReloadCommand`, own `try`/`catch`
 - [ ] Module-level enable toggle, if warranted, checked live in `canUse()` + `execute()`
 - [ ] `docs/` updated — this file, plus whichever of `MANAGERS.md`/`DATA_STORAGE.md`/

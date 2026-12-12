@@ -75,6 +75,8 @@ data (userdata, warps, AFK positions) is covered separately in
 - Keep commands self-contained — avoid adding cross-cutting state.
 - Schedule through the `VeltoScheduler` SPI (`Schedulers.get()`), never `BukkitScheduler`/`BukkitRunnable` — the plugin targets Folia. Teleport via `TeleportManager` only. See [`docs/FOLIA.md`](docs/FOLIA.md).
 - Tab completion should be added to every command that accepts a player argument.
+- New code goes into `common` by default. A class lives in `paper`/`bukkit` only if it needs a platform-only API, behind an interface declared in `common` (`VeltoScheduler`, `VeltoMessenger`, `CommandAbstraction`, `CommandRegistrar`, `VeltoPlatform`). `common` never imports `paper`. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+- Every command class lives in `common`; each platform's `CommandManager` lists what it registers (Paper adds its bonus commands). Send player messages through `LangUtil`, not the BungeeCord or Adventure APIs directly.
 
 ## What Velto Intentionally Excludes
 
