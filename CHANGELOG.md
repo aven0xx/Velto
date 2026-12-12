@@ -35,6 +35,9 @@ Recode of the plugin into three modules (`common`, `bukkit`, `paper`) with Folia
   withdrawals from different regions could lose money or overdraw an account.
 - Warps and spawn/AFK-zone settings: `warps.yml` and `config.yml` are now written under a
   lock. Concurrent `/setwarp` / `/delwarp` could throw or lose warps.
+- Chat on Spigot no longer shows `%` as `%%`.
+- A `&` in chat that is not a color code ("Tom & Jerry") stays a `&` instead of turning
+  into a stray `§`. Color and hex codes still work as before.
 
 ### Technical
 
@@ -44,3 +47,8 @@ Recode of the plugin into three modules (`common`, `bukkit`, `paper`) with Folia
 - The jars no longer embed Guava and commons-lang3 (about 4 MB → about 230 KB).
 - The build uses an explicit Java 21 toolchain; a GitHub Actions workflow builds both jars
   on every push.
+- Shared architecture: the code of every command, the chat logic and the enable/disable
+  sequence (`VeltoCore`) live in `common`; `paper` and `bukkit` only implement the
+  platform interfaces. The default YAML files and the permission list exist once.
+- On the Bukkit jar running on Paper, the startup line now says to use the Velto-paper jar
+  for Paper-only features (like `/anvil`).

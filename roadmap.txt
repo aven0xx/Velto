@@ -105,7 +105,7 @@ PLANNED (accepted)
    - Keep this file up to date as items are done.
 
 ================================================================================
-ARCHITECTURE: MORE SHARED CODE IN COMMON (accepted)
+ARCHITECTURE: MORE SHARED CODE IN COMMON (accepted) [DONE]
 ================================================================================
 Direction: common becomes the home of everything that does not need a
 platform-only API, so there is far less duplicated code. paper and bukkit shrink to
@@ -114,7 +114,7 @@ thin layers: their entry point plus implementations of interfaces defined in com
 class lives in paper/bukkit only if it needs a platform-only API, behind an
 interface declared in common.
 
-Duplication today (measured on recode):
+Duplication before this work (measured on recode):
    - Default resources: config.yml, lang.yml (1012 lines), commands.yml, kits.yml,
      economy.yml and afkposition.yml exist in both modules, kept in sync by hand
      (identical except a header comment in config.yml).
@@ -128,18 +128,22 @@ Duplication today (measured on recode):
      differs). Kept per platform on purpose, see A3.
    - build.gradle: the same dependency blocks repeated in the three modules.
 
-A1. Shared resources
+A1. Shared resources [DONE]
    - Move the default YAML files into common/src/main/resources: one source, shaded into
      both jars. The "keep both copies in sync" rule in Guidelines.md goes away.
    - Build the permission list of plugin.yml and paper-plugin.yml from a single source
      (e.g. a shared file expanded by processResources).
+   Done: common/src/main/resources holds the YAML files; common/permissions.txt is
+   expanded into both descriptors (output byte-identical). The empty, unused
+   afkposition.yml resource was dropped.
 
-A2. Shared lifecycle
+A2. Shared lifecycle [DONE]
    - A VeltoCore class in common runs the enable/disable sequence (config, managers,
      listeners, storage, shutdown order). VeltoPaper / VeltoBukkit only install their
      platform implementations (scheduler, command registrar, chat) and call it.
+   Done: VeltoCore.enable/disable; VeltoPaper and VeltoBukkit implement VeltoPlatform.
 
-A3. Command abstraction: command code in common, CommandManager per platform
+A3. Command abstraction: command code in common, CommandManager per platform [DONE]
    - CommandManager stays different on each platform, and stays that way. Both register
      the same commands; the Paper one also registers bonus Paper-only commands (e.g.
      /anvil).
@@ -154,22 +158,35 @@ A3. Command abstraction: command code in common, CommandManager per platform
    - Keep the interface small: only actions that really differ between platforms go
      through it. Plain Bukkit API calls that work everywhere stay direct calls in
      common (do not wrap the whole Bukkit API).
+   Done: CommandAbstraction (+ CommandAbstractions holder) with openAnvil; AnvilCommand
+   moved to common; CommandRegistrar (PaperCommandRegistrar, BukkitCommandRegistrar)
+   with registerEnabled for commands.yml. Each CommandManager keeps its own list.
 
-A4. Shared chat logic
+A4. Shared chat logic [DONE]
    - A chat formatter in common (format/group resolution, PlaceholderAPI, join/quit
      messages, ignore check, AFK activity). The platform ChatManager only turns its
      event into a call to the formatter.
+   Done: ChatFormatter. Also fixed: %% in Spigot chat, & turned into a stray section sign.
 
-A5. Shared messaging
+A5. Shared messaging [DONE]
    - LangUtil renders through a platform interface (same work as TO REVIEW item 7):
      message logic in common, Adventure / BungeeCord-chat rendering in the platforms.
+   Done with PLANNED item 7 (VeltoMessenger).
 
-A6. Shared build configuration
+A6. Shared build configuration [DONE]
    - Declare dependencies and versions once (root build.gradle subprojects block or a
      Gradle version catalog) instead of repeating them in each module.
+   Done: gradle/libs.versions.toml + root build.gradle; module build files only declare
+   their server API.
 
 Docs: update docs/ARCHITECTURE.md ("Why split commands/managers into common but
 duplicate registration?"), docs/EXTENDING.md and Guidelines.md as each step lands.
+   Done: updated with each step.
+
+Verified: both jars were loaded in MockBukkit 4.116.3 and compared with the jars from
+before A1-A6 (startup, command registration, command messages, warps, permissions,
+chat, ignore): same behaviour except the two chat fixes. Still to do on real servers:
+PLANNED item 2.
 
 ================================================================================
 IDEAS (accepted)
