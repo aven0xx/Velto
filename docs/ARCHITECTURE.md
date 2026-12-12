@@ -23,7 +23,7 @@ Velto/
 ├── bukkit/   Bukkit/Spigot entry point (com.aven0x.VeltoBukkit.VeltoBukkit)
 │   └── src/main/java/com/aven0x/VeltoBukkit/
 │       ├── managers/CommandManager.java       the commands Spigot registers
-│       ├── managers/ChatManager.java          legacy chat formatting (AsyncPlayerChatEvent)
+│       ├── managers/ChatManager.java          AsyncPlayerChatEvent + join/quit → ChatFormatter
 │       ├── platform/BukkitSchedulerAdapter.java  VeltoScheduler on the classic BukkitScheduler
 │       ├── platform/BukkitMessenger.java      VeltoMessenger on BungeeCord chat + Bukkit boss bars
 │       ├── platform/BukkitCommandRegistrar.java  CommandRegistrar via reflection into the CommandMap
@@ -31,7 +31,7 @@ Velto/
 ├── paper/    Paper entry point (com.aven0x.VeltoPaper.VeltoPaper)
 │   └── src/main/java/com/aven0x/VeltoPaper/
 │       ├── managers/CommandManager.java       the commands Paper registers (+ bonus /anvil)
-│       ├── managers/ChatManager.java          Adventure-based chat formatting (AsyncChatEvent)
+│       ├── managers/ChatManager.java          AsyncChatEvent + join/quit → ChatFormatter
 │       ├── platform/FoliaScheduler.java       VeltoScheduler on Folia's region schedulers
 │       ├── platform/AdventureMessenger.java   VeltoMessenger on Adventure
 │       ├── platform/PaperCommandRegistrar.java  CommandRegistrar on Paper's Brigadier lifecycle API
@@ -85,13 +85,12 @@ When a command needs an action only one platform can do, it calls `CommandAbstra
 scheduler. Keep that interface small — plain Bukkit API calls that work everywhere stay
 direct calls in `common`.
 
-The same split exists for chat handling: Paper's `ChatManager` listens for the modern
-`AsyncChatEvent` and formats messages as Adventure `Component`s (via
-`LegacyComponentSerializer`); Bukkit's `ChatManager` listens for the legacy
-`AsyncPlayerChatEvent` and formats plain colored strings. Both classes are otherwise
-near-identical (same `resolveChatFormat`/PlaceholderAPI-hook/join-quit-message logic,
-duplicated rather than shared because the event types and message types aren't
-interchangeable).
+Chat follows the same rule. All chat logic lives in `common/.../managers/ChatFormatter`:
+format and group resolution, PlaceholderAPI, the ignore check, AFK activity, `@mentions`
+and join/quit messages. Each platform's `ChatManager` only maps its event to it: Paper's
+listens for `AsyncChatEvent` and sets join/quit messages as Adventure `Component`s,
+Bukkit's listens for `AsyncPlayerChatEvent` and sets them as strings. Chat lines are sent
+through the `VeltoMessenger`.
 
 `AnvilCommand` (in `common`) opens the anvil through
 `CommandAbstraction.openAnvil`: Paper implements it with `Player#openAnvil`, Spigot

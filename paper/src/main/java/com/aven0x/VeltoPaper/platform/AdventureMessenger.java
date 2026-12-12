@@ -38,6 +38,11 @@ public final class AdventureMessenger implements VeltoMessenger {
     private record Rendered(Component component) implements RenderedText {
     }
 
+    /** Converts legacy §-colored text (hex included, see ColorUtil.colorize) to a Component. */
+    public static Component fromLegacy(String legacyText) {
+        return LEGACY.deserialize(legacyText);
+    }
+
     @Override
     public RenderedText render(List<TextPart> parts) {
         if (parts.size() == 1) return new Rendered(toComponent(parts.get(0)));

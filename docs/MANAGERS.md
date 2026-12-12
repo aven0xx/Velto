@@ -39,7 +39,7 @@ All five below are pure `ConcurrentHashMap`/`Set`-backed, not persisted (see
 | `KitManager` | `kits.yml` (definitions, read-only) + `UserdataManager` (cooldowns/claims) | Parses kit definitions at load time (skipping invalid materials/enchantments with a warning rather than failing the whole file); builds `ItemStack`s and preview inventories; tracks per-player cooldown/one-time-claim state. |
 | `KitPreviewHolder` | — | Marker `InventoryHolder` so `KitPreviewListener` can identify (and lock) a preview GUI without comparing titles. |
 | `EconomyManager` | own file, `economy.yml` (config) + `UserdataManager` (`economy.balance`) | See [ECONOMY.md](ECONOMY.md) for the full writeup. `getSortedBalances()` (backing `/baltop`) unions loaded players with every on-disk userdata file, using `UserdataManager`'s non-caching bulk reads so a full scan doesn't leak cache entries. |
-| `IgnoreManager` | `UserdataManager` (`ignored` — list of UUID strings) | Per-player ignore lists. `isBlocked(from, to)` is the single check both `ChatManager`s and the private-message paths (`MsgCommand`/`ReplyCommand`/`AtMentionHandler`) call to suppress a message; senders with `velto.ignore.exempt` are never blocked. No transient state, so nothing to `cleanup()`. |
+| `IgnoreManager` | `UserdataManager` (`ignored` — list of UUID strings) | Per-player ignore lists. `isBlocked(from, to)` is the single check `ChatFormatter` and the private-message paths (`MsgCommand`/`ReplyCommand`/`AtMentionHandler`) call to suppress a message; senders with `velto.ignore.exempt` are never blocked. No transient state, so nothing to `cleanup()`. |
 | `AfkPositionStorage` | own file, `afkposition.yml` | Quit-while-AFK return locations — see [DATA_STORAGE.md](DATA_STORAGE.md#afkpositionstorage--afkpositionyml). |
 
 ## Messaging / chat
@@ -48,8 +48,9 @@ All five below are pure `ConcurrentHashMap`/`Set`-backed, not persisted (see
 |---|---|
 | `AutoMsgManager` | Periodic broadcast rotation (random or sequential) from `config.yml: auto-messages`, driven by a repeating timer on the global scheduler (a `VeltoTask` — a broadcast belongs to no region). Instance-based (not static) so `/veltoreload` can `restart()` it cleanly. |
 | `PlaceholderManager` | Registers `%velto_*%` placeholders with PlaceholderAPI *if installed* (`registerExpansion()` checks `isPluginEnabled("PlaceholderAPI")` before ever touching a PAPI class — see [EXTENDING.md](EXTENDING.md#adding-an-optional-soft-dependency) for why this ordering matters). Holds its own registry (`registerPlaceholder`/`unregisterPlaceholder`) so other managers can contribute placeholders without depending on PAPI directly. See [PLACEHOLDERS.md](PLACEHOLDERS.md) for the full `%velto_*%` catalog. |
-| `AtMentionHandler` | Parses `@player message` chat input into a private message; shared by both platforms' `ChatManager`s and by `MsgCommand`'s underlying logic. |
-| `ChatManager` (platform-specific: `paper`/`bukkit`) | Chat formatting, join/quit messages, PlaceholderAPI resolution. Duplicated per-platform because Paper's `AsyncChatEvent`/Adventure `Component` and Bukkit's `AsyncPlayerChatEvent`/plain `String` aren't interchangeable — see [ARCHITECTURE.md](ARCHITECTURE.md). |
+| `AtMentionHandler` | Parses `@player message` chat input into a private message; called by `ChatFormatter` and by `MsgCommand`'s underlying logic. |
+| `ChatFormatter` (`common/.../managers/`) | Chat formatting, group resolution, PlaceholderAPI, ignore check, AFK activity, `@mentions`, join/quit messages — shared by both platforms. |
+| `ChatManager` (platform-specific: `paper`/`bukkit`) | Maps the platform's chat event (`AsyncChatEvent` / `AsyncPlayerChatEvent`) and join/quit messages (`Component` / `String`) to `ChatFormatter` — see [ARCHITECTURE.md](ARCHITECTURE.md). |
 
 ## Listeners (`common/.../listeners/`)
 
@@ -59,7 +60,7 @@ All five below are pure `ConcurrentHashMap`/`Set`-backed, not persisted (see
 | `BackListener` | `PlayerDeathEvent`, `PlayerTeleportEvent` (both `MONITOR`, `ignoreCancelled`) | `BackManager.saveLocation` / the `backing` self-suppression flag. |
 | `GodListener` | `EntityDamageEvent`, `FoodLevelChangeEvent`, `EntityTargetLivingEntityEvent`, `EntityPotionEffectEvent` | Cancels each for players in `GodManager`'s set (potion effects: only negative ones are blocked). |
 | `KitPreviewListener` | `InventoryClickEvent`, `InventoryDragEvent` | Cancels interaction with any inventory whose holder is a `KitPreviewHolder`. |
-| `ChatListener` | `PlayerJoinEvent`/`PlayerQuitEvent` (custom chat-completion registration for `@name` tab-completing), `TabCompleteEvent` (`@` mention completions), `PlayerQuitEvent` | Purely client-side tab-completion UX for `@mentions` — not to be confused with the platform `ChatManager`s, which handle the actual message formatting. |
+| `ChatListener` | `PlayerJoinEvent`/`PlayerQuitEvent` (custom chat-completion registration for `@name` tab-completing), `TabCompleteEvent` (`@` mention completions), `PlayerQuitEvent` | Purely client-side tab-completion UX for `@mentions` — not to be confused with `ChatFormatter`, which handles the actual message formatting. |
 
 ## Platform utils (`common/.../utils/`)
 

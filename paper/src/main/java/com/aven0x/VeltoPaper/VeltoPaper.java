@@ -9,6 +9,7 @@ import com.aven0x.Velto.listeners.UserdataListener;
 import com.aven0x.Velto.integrations.VaultHook;
 import com.aven0x.Velto.managers.AfkManager;
 import com.aven0x.Velto.managers.AutoMsgManager;
+import com.aven0x.Velto.managers.ChatFormatter;
 import com.aven0x.Velto.managers.EconomyManager;
 import com.aven0x.Velto.managers.KitManager;
 import com.aven0x.Velto.managers.PlaceholderManager;
@@ -63,7 +64,7 @@ public class VeltoPaper extends JavaPlugin {
         new TeleportManager();
         autoMsgManager = new AutoMsgManager();
         autoMsgManager.start();
-        new ChatManager(this);
+        getServer().getPluginManager().registerEvents(new ChatManager(new ChatFormatter()), this);
 
         // Register commands via Paper's native lifecycle API (no reflection)
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
