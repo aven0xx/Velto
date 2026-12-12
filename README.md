@@ -117,9 +117,10 @@ format.
 | Minecraft Version | Status |
 |:-----------------:|:------:|
 | 1.21.7 and less | ❌ Unsupported |
-| 1.21.8 | 🟢 LTS (until October 2026) |
-| 1.21.9 - 1.21.11 | ✅ Supported |
-| 26.1 / 26.2 | ✅ Supported |
+| 1.21.8 - 1.21.11 | ✅ Supported |
+| 26.1 | ✅ Supported |
+| 26.2 | 🟢 LTS |
+| 26.3 / 26.4 | ✅ Supported |
 
 > **LTS** (Long-Term Support) versions receive priority bug fixes and compatibility updates.
 > Unsupported versions may work but are not tested or officially maintained.
