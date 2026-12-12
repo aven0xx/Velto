@@ -15,6 +15,11 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -159,17 +164,36 @@ public class LangUtil {
             VeltoPlugin.get().saveResource("lang.yml", false);
         }
         lang = YamlConfiguration.loadConfiguration(file);
-        buildCache();
+        buildCache(loadBundledDefaults());
     }
 
-    private static void buildCache() {
+    // The lang.yml shipped in the jar. Keys added in a new version (e.g. target-left,
+    // warp-deleted) are missing from an existing server's lang.yml; they fall back to these
+    // defaults instead of showing "Missing message". The server's file is never rewritten.
+    private static FileConfiguration loadBundledDefaults() {
+        InputStream in = VeltoPlugin.get().getResource("lang.yml");
+        if (in == null) return null;
+        try (Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+            return YamlConfiguration.loadConfiguration(reader);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static void buildCache(FileConfiguration defaults) {
         VeltoMessenger messenger = Messengers.get();
         Map<String, ParsedMessage> fresh = new HashMap<>();
-        for (String key : lang.getKeys(false)) {
-            ConfigurationSection sec = lang.getConfigurationSection(key);
-            if (sec != null) fresh.put(key, new ParsedMessage(sec, messenger));
-        }
+        if (defaults != null) addSections(defaults, fresh, messenger);
+        addSections(lang, fresh, messenger);   // the server's own messages win
         cache = fresh;   // publish the fully-built map in one volatile write
+    }
+
+    private static void addSections(FileConfiguration source, Map<String, ParsedMessage> into,
+                                    VeltoMessenger messenger) {
+        for (String key : source.getKeys(false)) {
+            ConfigurationSection sec = source.getConfigurationSection(key);
+            if (sec != null) into.put(key, new ParsedMessage(sec, messenger));
+        }
     }
 
     // ===== Per-player send =====

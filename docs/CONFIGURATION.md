@@ -51,9 +51,11 @@ rather than reading `getRawConfig()` from hot paths.
 ## `lang.yml`
 
 Every player-facing message is a top-level key. `LangUtil.load()` parses the whole
-file once into a `ParsedMessage` cache (color codes pre-translated, `BaseComponent[]`
-pre-built where possible) so sending a message at runtime is just a cache lookup, not
-repeated YAML parsing/color translation.
+file once into a `ParsedMessage` cache (each message pre-rendered by the platform
+`VeltoMessenger`) so sending a message without placeholders at runtime is just a cache
+lookup, not repeated YAML parsing/color translation. A key missing from the server's
+`lang.yml` falls back to the default file shipped in the jar, so messages added in a new
+version work without editing the file.
 
 ```yaml
 some-message-key:
