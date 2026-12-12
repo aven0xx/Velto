@@ -1,20 +1,14 @@
 package com.aven0x.Velto.utils;
 
 import com.aven0x.Velto.VeltoPlugin;
+import com.aven0x.Velto.platform.Messengers;
 import com.aven0x.Velto.platform.Schedulers;
+import com.aven0x.Velto.platform.TextPart;
+import com.aven0x.Velto.platform.VeltoMessenger;
+import com.aven0x.Velto.platform.VeltoMessenger.BossBarHandle;
+import com.aven0x.Velto.platform.VeltoMessenger.RenderedText;
 import com.aven0x.Velto.platform.VeltoTask;
-import com.aven0x.Velto.utils.PlayerUtil;
-import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.BaseComponent;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.HoverEvent;
-import net.md_5.bungee.api.chat.TextComponent;
-import net.md_5.bungee.api.chat.hover.content.Text;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -22,13 +16,16 @@ import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.Set;
 
+/**
+ * Loads lang.yml and sends its messages. Parsing, placeholders and scheduling live here;
+ * turning text into the platform's chat type is done by the installed {@link VeltoMessenger}
+ * (Adventure on paper, BungeeCord chat on bukkit).
+ */
 public class LangUtil {
 
     private static volatile FileConfiguration lang;
@@ -36,25 +33,19 @@ public class LangUtil {
     // half-refilled message map (which would flash "missing message").
     private static volatile Map<String, ParsedMessage> cache = new HashMap<>();
 
-    // Matches &#RRGGBB hex color codes (Minecraft 1.16+).
-    private static final Pattern HEX_PATTERN = Pattern.compile("&#([A-Fa-f0-9]{6})");
+    private static final Set<String> BAR_COLORS =
+            Set.of("PINK", "BLUE", "RED", "GREEN", "YELLOW", "PURPLE", "WHITE");
 
     // One independently-styled, independently-clickable span of text.
     private static final class ParsedSegment {
         final String rawText;
-        final String coloredText;        // null when rawText contains %
-        final ClickEvent.Action clickAction;
+        final TextPart.ClickAction clickAction;
         final String rawClickValue;
-        final String coloredClickValue;  // null when rawClickValue contains %
         final String rawHover;
-        final String coloredHover;       // null when rawHover contains %
-        final BaseComponent[] prebuiltComponents; // non-null when fully static
 
         ParsedSegment(Map<?, ?> map) {
             Object textObj = map.get("text");
             rawText = textObj != null ? textObj.toString() : "";
-            coloredText = rawText.contains("%") ? null
-                    : colorize(rawText);
 
             Object clickObj = map.get("click");
             if (clickObj instanceof Map<?, ?> clickMap) {
@@ -62,91 +53,101 @@ public class LangUtil {
                 clickAction = parseClickAction(actionObj != null ? actionObj.toString() : "");
                 Object valueObj = clickMap.get("value");
                 rawClickValue = valueObj != null ? valueObj.toString() : "";
-                coloredClickValue = rawClickValue.contains("%") ? null : rawClickValue;
             } else {
                 clickAction = null;
                 rawClickValue = null;
-                coloredClickValue = null;
             }
 
             Object hoverObj = map.get("hover");
             rawHover = hoverObj instanceof String s ? s : null;
-            coloredHover = (rawHover != null && !rawHover.contains("%"))
-                    ? colorize(rawHover)
-                    : null;
+        }
 
-            boolean fullyStatic = coloredText != null
-                    && (rawClickValue == null || coloredClickValue != null)
-                    && (rawHover == null || coloredHover != null);
-            prebuiltComponents = fullyStatic ? buildSegmentComponents(this, coloredText, null) : null;
+        TextPart toPart(Map<String, String> placeholders) {
+            return new TextPart(
+                    ColorUtil.colorize(applyPlaceholders(rawText, placeholders)),
+                    clickAction,
+                    rawClickValue != null ? applyPlaceholders(rawClickValue, placeholders) : null,
+                    rawHover != null ? ColorUtil.colorize(applyPlaceholders(rawHover, placeholders)) : null);
         }
     }
 
     private static final class ParsedMessage {
         final String type;
         final String rawMessage;
-        final String coloredMessage;
         final int duration;
         final String rawSubtitle;
-        final String coloredSubtitle;
-        final BarColor barColor;
-        final BaseComponent[] prebuiltComponents;
+        final String barColor;
         // Click / hover (legacy single-message format only)
-        final ClickEvent.Action clickAction;
+        final TextPart.ClickAction clickAction;
         final String rawClickValue;
-        final String coloredClickValue;
         final String rawHover;
-        final String coloredHover;
         // Segmented format — null means use the legacy fields above
         final List<ParsedSegment> segments;
+        // Rendered once at load: used whenever a send has no placeholders.
+        final RenderedText prebuilt;
+        final RenderedText prebuiltSubtitle;
 
-        ParsedMessage(ConfigurationSection sec) {
+        ParsedMessage(ConfigurationSection sec, VeltoMessenger messenger) {
             type = sec.getString("type", "chat").toLowerCase();
             rawMessage = sec.getString("message", sec.getName());
             duration = sec.getInt("duration", 40);
             rawSubtitle = sec.getString("subtitle", "");
 
-            coloredMessage = rawMessage.contains("%") ? null
-                    : colorize(rawMessage);
-            coloredSubtitle = rawSubtitle.contains("%") ? null
-                    : colorize(rawSubtitle);
-
             String colorName = sec.getString("color", "BLUE").toUpperCase();
-            BarColor resolved = BarColor.BLUE;
-            try { resolved = BarColor.valueOf(colorName); } catch (IllegalArgumentException ignored) {}
-            barColor = resolved;
-
-            prebuiltComponents = (coloredMessage != null && "actionbar".equals(type))
-                    ? TextComponent.fromLegacyText(coloredMessage)
-                    : null;
+            barColor = BAR_COLORS.contains(colorName) ? colorName : "BLUE";
 
             ConfigurationSection clickSec = sec.getConfigurationSection("click");
             if (clickSec != null) {
                 clickAction = parseClickAction(clickSec.getString("action", ""));
                 rawClickValue = clickSec.getString("value", "");
-                coloredClickValue = rawClickValue.contains("%") ? null : rawClickValue;
             } else {
                 clickAction = null;
                 rawClickValue = null;
-                coloredClickValue = null;
             }
-
-            String hover = sec.getString("hover", null);
-            rawHover = hover;
-            coloredHover = (hover != null && !hover.contains("%"))
-                    ? colorize(hover)
-                    : null;
+            rawHover = sec.getString("hover", null);
 
             List<?> segList = sec.getList("segments");
-            if (segList != null && !segList.isEmpty()) {
-                List<ParsedSegment> segs = new ArrayList<>(segList.size());
+            List<ParsedSegment> segs = new ArrayList<>();
+            if (segList != null) {
                 for (Object item : segList) {
                     if (item instanceof Map<?, ?> segMap) segs.add(new ParsedSegment(segMap));
                 }
-                segments = segs.isEmpty() ? null : segs;
-            } else {
-                segments = null;
             }
+            segments = segs.isEmpty() ? null : segs;
+
+            prebuilt = messenger.render(parts(null));
+            prebuiltSubtitle = messenger.render(ColorUtil.colorize(rawSubtitle));
+        }
+
+        // Segments and click/hover only apply to chat; other types show the plain message text.
+        List<TextPart> parts(Map<String, String> placeholders) {
+            if ("chat".equals(type) && segments != null) {
+                List<TextPart> out = new ArrayList<>(segments.size());
+                for (ParsedSegment seg : segments) out.add(seg.toPart(placeholders));
+                return out;
+            }
+            String text = ColorUtil.colorize(applyPlaceholders(rawMessage, placeholders));
+            if ("chat".equals(type) && (clickAction != null || rawHover != null)) {
+                return List.of(new TextPart(
+                        text,
+                        clickAction,
+                        rawClickValue != null ? applyPlaceholders(rawClickValue, placeholders) : null,
+                        rawHover != null ? ColorUtil.colorize(applyPlaceholders(rawHover, placeholders)) : null));
+            }
+            return List.of(TextPart.plain(text));
+        }
+
+        boolean interactive() {
+            return "chat".equals(type) && (segments != null || clickAction != null || rawHover != null);
+        }
+
+        RenderedText text(VeltoMessenger messenger, Map<String, String> placeholders) {
+            return isEmpty(placeholders) ? prebuilt : messenger.render(parts(placeholders));
+        }
+
+        RenderedText subtitle(VeltoMessenger messenger, Map<String, String> placeholders) {
+            return isEmpty(placeholders) ? prebuiltSubtitle
+                    : messenger.render(ColorUtil.colorize(applyPlaceholders(rawSubtitle, placeholders)));
         }
     }
 
@@ -162,10 +163,11 @@ public class LangUtil {
     }
 
     private static void buildCache() {
+        VeltoMessenger messenger = Messengers.get();
         Map<String, ParsedMessage> fresh = new HashMap<>();
         for (String key : lang.getKeys(false)) {
             ConfigurationSection sec = lang.getConfigurationSection(key);
-            if (sec != null) fresh.put(key, new ParsedMessage(sec));
+            if (sec != null) fresh.put(key, new ParsedMessage(sec, messenger));
         }
         cache = fresh;   // publish the fully-built map in one volatile write
     }
@@ -178,39 +180,26 @@ public class LangUtil {
 
     public static void send(Player player, String key, Map<String, String> placeholders) {
         if (lang == null) load();
+        VeltoMessenger messenger = Messengers.get();
 
         ParsedMessage msg = cache.get(key);
         if (msg == null) {
-            player.sendMessage(ChatColor.RED + "Missing message: " + key);
+            messenger.chat(player, messenger.render("§cMissing message: " + key));
             return;
         }
 
-        String colored = resolveColored(msg.rawMessage, msg.coloredMessage, placeholders);
-
         switch (msg.type) {
-            case "chat" -> {
-                if (msg.segments != null) {
-                    player.spigot().sendMessage(buildSegmentedComponents(msg, placeholders));
-                } else if (msg.clickAction != null || msg.rawHover != null) {
-                    player.spigot().sendMessage(buildInteractive(msg, colored, placeholders));
-                } else {
-                    player.sendMessage(colored);
-                }
-            }
+            case "chat" -> messenger.chat(player, msg.text(messenger, placeholders));
 
-            case "actionbar" -> {
-                BaseComponent[] components = resolveComponents(msg, colored, placeholders);
-                sendActionBar(player, components, msg.duration);
-            }
+            case "actionbar" -> sendActionBar(player, msg.text(messenger, placeholders), msg.duration);
 
-            case "title" -> {
-                String subtitle = resolveColored(msg.rawSubtitle, msg.coloredSubtitle, placeholders);
-                player.sendTitle(colored, subtitle, 10, Math.max(1, msg.duration), 10);
-            }
+            case "title" -> messenger.title(player, msg.text(messenger, placeholders),
+                    msg.subtitle(messenger, placeholders), 10, Math.max(1, msg.duration), 10);
 
-            case "bossbar" -> sendBossBar(player, colored, msg.barColor, msg.duration);
+            case "bossbar" -> sendBossBar(player,
+                    messenger.createBossBar(msg.text(messenger, placeholders), msg.barColor), msg.duration);
 
-            default -> player.sendMessage(ChatColor.RED + "Invalid notification type: " + msg.type);
+            default -> messenger.chat(player, messenger.render("§cInvalid notification type: " + msg.type));
         }
     }
 
@@ -222,6 +211,7 @@ public class LangUtil {
 
     public static void sendGlobal(String key, Map<String, String> placeholders) {
         if (lang == null) load();
+        VeltoMessenger messenger = Messengers.get();
 
         ParsedMessage msg = cache.get(key);
         if (msg == null) {
@@ -229,44 +219,26 @@ public class LangUtil {
             return;
         }
 
-        String colored = resolveColored(msg.rawMessage, msg.coloredMessage, placeholders);
-
+        RenderedText text = msg.text(messenger, placeholders);
         switch (msg.type) {
             case "chat" -> {
-                if (msg.segments != null) {
-                    BaseComponent[] components = buildSegmentedComponents(msg, placeholders);
-                    for (Player p : PlayerUtil.onlineSnapshot()) p.spigot().sendMessage(components);
-                } else if (msg.clickAction != null || msg.rawHover != null) {
-                    BaseComponent[] components = buildInteractive(msg, colored, placeholders);
-                    for (Player p : PlayerUtil.onlineSnapshot()) p.spigot().sendMessage(components);
+                if (msg.interactive()) {
+                    for (Player p : PlayerUtil.onlineSnapshot()) messenger.chat(p, text);
                 } else {
-                    broadcast(colored);
+                    broadcast(messenger, text);
                 }
             }
 
-            case "actionbar" -> {
-                BaseComponent[] components = resolveComponents(msg, colored, placeholders);
-                sendGlobalActionBar(components, msg.duration);
-            }
+            case "actionbar" -> sendGlobalActionBar(text, msg.duration);
 
             case "title" -> {
-                String subtitle = resolveColored(msg.rawSubtitle, msg.coloredSubtitle, placeholders);
+                RenderedText subtitle = msg.subtitle(messenger, placeholders);
                 for (Player p : PlayerUtil.onlineSnapshot()) {
-                    p.sendTitle(colored, subtitle, 10, Math.max(1, msg.duration), 10);
+                    messenger.title(p, text, subtitle, 10, Math.max(1, msg.duration), 10);
                 }
             }
 
-            case "bossbar" -> {
-                BossBar bar = Bukkit.createBossBar(colored, msg.barColor, BarStyle.SOLID);
-                bar.setProgress(1.0);
-                bar.setVisible(true);
-                for (Player p : PlayerUtil.onlineSnapshot()) bar.addPlayer(p);
-                int dur = msg.duration;
-                Schedulers.get().globalDelayed(() -> {
-                    bar.removeAll();
-                    bar.setVisible(false);
-                }, Math.max(1L, dur));
-            }
+            case "bossbar" -> sendGlobalBossBar(messenger.createBossBar(text, msg.barColor), msg.duration);
 
             default -> Bukkit.getLogger().warning("Invalid global notification type: " + msg.type);
         }
@@ -279,161 +251,62 @@ public class LangUtil {
     }
 
     public static void sendGlobalRaw(String rawMessage, String type, int durationTicks) {
-        String colored = colorize(rawMessage);
+        VeltoMessenger messenger = Messengers.get();
+        RenderedText text = messenger.render(ColorUtil.colorize(rawMessage));
 
         switch (type.toLowerCase()) {
-            case "chat" -> broadcast(colored);
+            case "chat" -> broadcast(messenger, text);
 
-            case "actionbar" -> sendGlobalActionBar(TextComponent.fromLegacyText(colored), durationTicks);
+            case "actionbar" -> sendGlobalActionBar(text, durationTicks);
 
             case "title" -> {
+                RenderedText empty = messenger.render("");
                 for (Player p : PlayerUtil.onlineSnapshot()) {
-                    p.sendTitle(colored, "", 10, Math.max(1, durationTicks), 10);
+                    messenger.title(p, text, empty, 10, Math.max(1, durationTicks), 10);
                 }
             }
 
-            case "bossbar" -> {
-                BossBar bar = Bukkit.createBossBar(colored, BarColor.BLUE, BarStyle.SOLID);
-                bar.setProgress(1.0);
-                bar.setVisible(true);
-                for (Player p : PlayerUtil.onlineSnapshot()) bar.addPlayer(p);
-                Schedulers.get().globalDelayed(() -> {
-                    bar.removeAll();
-                    bar.setVisible(false);
-                }, Math.max(1L, durationTicks));
-            }
+            case "bossbar" -> sendGlobalBossBar(messenger.createBossBar(text, "BLUE"), durationTicks);
 
             default -> Bukkit.getLogger().warning("Invalid global raw notification type: " + type);
         }
     }
 
-    // Broadcasts a plain string to all online players and the console. Snapshots the player view
-    // so we never iterate the live collection off the owning thread — Bukkit.broadcastMessage
-    // iterates it internally, which is unsafe from a region thread on Folia.
-    private static void broadcast(String message) {
-        for (Player p : PlayerUtil.onlineSnapshot()) p.sendMessage(message);
-        Bukkit.getConsoleSender().sendMessage(message);
+    // Sends a message to all online players and the console. Snapshots the player view so we
+    // never iterate the live collection off the owning thread — Bukkit.broadcastMessage iterates
+    // it internally, which is unsafe from a region thread on Folia.
+    private static void broadcast(VeltoMessenger messenger, RenderedText text) {
+        for (Player p : PlayerUtil.onlineSnapshot()) messenger.chat(p, text);
+        messenger.chat(Bukkit.getConsoleSender(), text);
     }
 
     // ===== Helpers =====
 
-    // Translates &#RRGGBB hex codes (1.16+) to the legacy §x§R§G§B sequence first, then
-    // the classic &-codes. Mirrors ChatManager.CC so lang.yml supports full hex colors.
-    private static String colorize(String input) {
-        if (input == null) return "";
-        Matcher matcher = HEX_PATTERN.matcher(input);
-        StringBuffer sb = new StringBuffer();
-        while (matcher.find()) {
-            String replacement = net.md_5.bungee.api.ChatColor.of("#" + matcher.group(1)).toString();
-            matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
-        }
-        matcher.appendTail(sb);
-        return ChatColor.translateAlternateColorCodes('&', sb.toString());
-    }
-
-    private static ClickEvent.Action parseClickAction(String raw) {
+    private static TextPart.ClickAction parseClickAction(String raw) {
         if (raw == null) return null;
         return switch (raw.toLowerCase()) {
-            case "run_command"       -> ClickEvent.Action.RUN_COMMAND;
-            case "suggest_command"   -> ClickEvent.Action.SUGGEST_COMMAND;
-            case "open_url"          -> ClickEvent.Action.OPEN_URL;
-            case "copy_to_clipboard" -> ClickEvent.Action.COPY_TO_CLIPBOARD;
+            case "run_command"       -> TextPart.ClickAction.RUN_COMMAND;
+            case "suggest_command"   -> TextPart.ClickAction.SUGGEST_COMMAND;
+            case "open_url"          -> TextPart.ClickAction.OPEN_URL;
+            case "copy_to_clipboard" -> TextPart.ClickAction.COPY_TO_CLIPBOARD;
             default                  -> null;
         };
     }
 
-    private static String resolveColored(String raw, String preColored, Map<String, String> placeholders) {
-        if (placeholders != null && !placeholders.isEmpty()) {
-            return colorize(applyPlaceholders(raw, placeholders));
-        }
-        return preColored != null ? preColored : colorize(raw);
-    }
-
-    private static BaseComponent[] resolveComponents(ParsedMessage msg, String colored, Map<String, String> placeholders) {
-        boolean isStatic = (placeholders == null || placeholders.isEmpty()) && msg.prebuiltComponents != null;
-        return isStatic ? msg.prebuiltComponents : TextComponent.fromLegacyText(colored);
+    private static boolean isEmpty(Map<String, String> placeholders) {
+        return placeholders == null || placeholders.isEmpty();
     }
 
     private static String applyPlaceholders(String raw, Map<String, String> placeholders) {
+        if (isEmpty(placeholders)) return raw;
         for (Map.Entry<String, String> e : placeholders.entrySet()) {
             raw = raw.replace(e.getKey(), e.getValue());
         }
         return raw;
     }
 
-    // Assembles components from all segments, reusing pre-built arrays when static.
-    private static BaseComponent[] buildSegmentedComponents(ParsedMessage msg, Map<String, String> placeholders) {
-        boolean hasPlaceholders = placeholders != null && !placeholders.isEmpty();
-        List<BaseComponent> all = new ArrayList<>();
-        for (ParsedSegment seg : msg.segments) {
-            if (!hasPlaceholders && seg.prebuiltComponents != null) {
-                all.addAll(Arrays.asList(seg.prebuiltComponents));
-            } else {
-                String text = hasPlaceholders
-                        ? colorize(applyPlaceholders(seg.rawText, placeholders))
-                        : (seg.coloredText != null ? seg.coloredText : colorize(seg.rawText));
-                all.addAll(Arrays.asList(buildSegmentComponents(seg, text, hasPlaceholders ? placeholders : null)));
-            }
-        }
-        return all.toArray(new BaseComponent[0]);
-    }
-
-    // Builds components for one segment with its own click/hover events applied.
-    private static BaseComponent[] buildSegmentComponents(ParsedSegment seg, String colored, Map<String, String> placeholders) {
-        BaseComponent[] comps = TextComponent.fromLegacyText(colored);
-
-        ClickEvent click = null;
-        if (seg.clickAction != null) {
-            String value = (placeholders != null && !placeholders.isEmpty() && seg.rawClickValue != null)
-                    ? applyPlaceholders(seg.rawClickValue, placeholders)
-                    : (seg.coloredClickValue != null ? seg.coloredClickValue : seg.rawClickValue);
-            if (value != null) click = new ClickEvent(seg.clickAction, value);
-        }
-
-        HoverEvent hover = null;
-        if (seg.rawHover != null) {
-            String hoverColored = (placeholders != null && !placeholders.isEmpty())
-                    ? colorize(applyPlaceholders(seg.rawHover, placeholders))
-                    : (seg.coloredHover != null ? seg.coloredHover : colorize(seg.rawHover));
-            hover = new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(TextComponent.fromLegacyText(hoverColored)));
-        }
-
-        for (BaseComponent c : comps) {
-            if (click != null) c.setClickEvent(click);
-            if (hover != null) c.setHoverEvent(hover);
-        }
-        return comps;
-    }
-
-    // Builds a component array with click/hover applied to every component (legacy whole-message format).
-    private static BaseComponent[] buildInteractive(ParsedMessage msg, String colored, Map<String, String> placeholders) {
-        BaseComponent[] components = TextComponent.fromLegacyText(colored);
-
-        ClickEvent click = null;
-        if (msg.clickAction != null) {
-            String value = (placeholders != null && !placeholders.isEmpty() && msg.rawClickValue != null)
-                    ? applyPlaceholders(msg.rawClickValue, placeholders)
-                    : (msg.coloredClickValue != null ? msg.coloredClickValue : msg.rawClickValue);
-            if (value != null) click = new ClickEvent(msg.clickAction, value);
-        }
-
-        HoverEvent hover = null;
-        if (msg.rawHover != null) {
-            String hoverColored = (placeholders != null && !placeholders.isEmpty())
-                    ? colorize(applyPlaceholders(msg.rawHover, placeholders))
-                    : (msg.coloredHover != null ? msg.coloredHover
-                            : colorize(msg.rawHover));
-            hover = new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(TextComponent.fromLegacyText(hoverColored)));
-        }
-
-        for (BaseComponent c : components) {
-            if (click != null) c.setClickEvent(click);
-            if (hover != null) c.setHoverEvent(hover);
-        }
-        return components;
-    }
-
-    private static void sendActionBar(Player player, BaseComponent[] components, int durationTicks) {
+    private static void sendActionBar(Player player, RenderedText text, int durationTicks) {
+        VeltoMessenger messenger = Messengers.get();
         int repetitions = Math.max(1, durationTicks / 20);
         int[] count = { 0 };
         VeltoTask[] handle = new VeltoTask[1];
@@ -442,11 +315,12 @@ public class LangUtil {
                 if (handle[0] != null) handle[0].cancel();
                 return;
             }
-            player.spigot().sendMessage(ChatMessageType.ACTION_BAR, components);
+            messenger.actionBar(player, text);
         }, null, 1L, 20L);
     }
 
-    private static void sendGlobalActionBar(BaseComponent[] components, int durationTicks) {
+    private static void sendGlobalActionBar(RenderedText text, int durationTicks) {
+        VeltoMessenger messenger = Messengers.get();
         int repetitions = Math.max(1, durationTicks / 20);
         int[] count = { 0 };
         VeltoTask[] handle = new VeltoTask[1];
@@ -455,24 +329,18 @@ public class LangUtil {
                 if (handle[0] != null) handle[0].cancel();
                 return;
             }
-            for (Player p : PlayerUtil.onlineSnapshot()) {
-                p.spigot().sendMessage(ChatMessageType.ACTION_BAR, components);
-            }
+            for (Player p : PlayerUtil.onlineSnapshot()) messenger.actionBar(p, text);
         }, 1L, 20L);
     }
 
-    private static void sendBossBar(Player player, String title, BarColor color, int durationTicks) {
-        BossBar bar = Bukkit.createBossBar(title, color, BarStyle.SOLID);
-        bar.setProgress(1.0);
-        bar.addPlayer(player);
-        bar.setVisible(true);
+    private static void sendBossBar(Player player, BossBarHandle bar, int durationTicks) {
+        bar.show(player);
         // retired: tear the bar down if the player disconnects before the timer fires.
-        Schedulers.get().entityDelayed(player, () -> {
-            bar.removePlayer(player);
-            bar.setVisible(false);
-        }, () -> {
-            bar.removeAll();
-            bar.setVisible(false);
-        }, Math.max(1L, durationTicks));
+        Schedulers.get().entityDelayed(player, bar::hideAll, bar::hideAll, Math.max(1L, durationTicks));
+    }
+
+    private static void sendGlobalBossBar(BossBarHandle bar, int durationTicks) {
+        for (Player p : PlayerUtil.onlineSnapshot()) bar.show(p);
+        Schedulers.get().globalDelayed(bar::hideAll, Math.max(1L, durationTicks));
     }
 }

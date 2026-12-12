@@ -15,6 +15,7 @@ import com.aven0x.Velto.managers.PlaceholderManager;
 import com.aven0x.Velto.managers.TeleportManager;
 import com.aven0x.Velto.managers.UserdataManager;
 import com.aven0x.Velto.managers.WarpManager;
+import com.aven0x.Velto.platform.Messengers;
 import com.aven0x.Velto.platform.Schedulers;
 import com.aven0x.Velto.utils.AfkPositionStorage;
 import com.aven0x.Velto.utils.CommandUtil;
@@ -22,6 +23,7 @@ import com.aven0x.Velto.utils.ConfigUtil;
 import com.aven0x.Velto.utils.LangUtil;
 import com.aven0x.VeltoPaper.managers.ChatManager;
 import com.aven0x.VeltoPaper.managers.CommandManager;
+import com.aven0x.VeltoPaper.platform.AdventureMessenger;
 import com.aven0x.VeltoPaper.platform.FoliaScheduler;
 import com.aven0x.VeltoPaper.utils.DynamicCommandRegistrar;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -37,6 +39,7 @@ public class VeltoPaper extends JavaPlugin {
     public void onEnable() {
         VeltoPlugin.set(this);
         Schedulers.set(new FoliaScheduler(this));
+        Messengers.set(new AdventureMessenger());
 
         Bukkit.getLogger().info("[Velto] has been enabled");
         Bukkit.getLogger().info("[Velto] Paper detected. All features enabled.");
