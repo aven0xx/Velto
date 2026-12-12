@@ -35,7 +35,7 @@ public class TpCommand extends BaseCommand {
             if (target == null) { LangUtil.send(player, "invalid-player"); return true; }
             // Read the target's location on the region that owns it, then teleport ourselves there.
             PlayerUtil.onOwningRegion(target, () ->
-                    TeleportManager.getInstance().teleportAsync(player, target.getLocation()));
+                    TeleportManager.getInstance().teleportAsync(player, target.getLocation()), sender);
             LangUtil.send(player, "tp-self-player", Map.of("%target%", target.getName()));
             return true;
         }
@@ -61,7 +61,7 @@ public class TpCommand extends BaseCommand {
             if (from == null || to == null) { LangUtil.send(player, "invalid-player"); return true; }
             // Read the destination player's location on its own region, then teleport 'from' there.
             PlayerUtil.onOwningRegion(to, () ->
-                    TeleportManager.getInstance().teleportAsync(from, to.getLocation()));
+                    TeleportManager.getInstance().teleportAsync(from, to.getLocation()), sender);
             LangUtil.send(player, "tp-other-success",
                     Map.of("%from%", from.getName(), "%to%", to.getName()));
             return true;
@@ -81,7 +81,7 @@ public class TpCommand extends BaseCommand {
                 LangUtil.send(player, "tp-other-success",
                         Map.of("%from%", target.getName(),
                                "%to%", dest.getBlockX() + ", " + dest.getBlockY() + ", " + dest.getBlockZ()));
-            });
+            }, sender);
             return true;
         }
 

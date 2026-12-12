@@ -50,7 +50,7 @@ public class FlyCommand extends BaseCommand {
                 placeholders.put("%target%", target.getName());
                 LangUtil.send(playerSender, flying ? "fly-enabled-other" : "fly-disabled-other", placeholders);
             }
-        });
+        }, sender);
 
         return true;
     }

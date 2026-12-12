@@ -139,7 +139,7 @@ public class KitCommand extends BaseCommand {
                 LangUtil.send(kitTarget, "kit-received", Map.of("%kit%", kit.name(), "%sender%", sender.getName()));
                 if (!noOverflow) LangUtil.send(kitTarget, "kit-inventory-full");
             }
-        });
+        }, sender);
 
         return true;
     }

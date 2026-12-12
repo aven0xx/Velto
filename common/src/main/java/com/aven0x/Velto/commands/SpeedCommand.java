@@ -79,7 +79,7 @@ public class SpeedCommand extends BaseCommand {
         PlayerUtil.onOwningRegion(target, () -> {
             target.setWalkSpeed(walkSpeed);
             target.setFlySpeed(flySpeed);
-        });
+        }, sender);
 
         if (sender instanceof Player player) {
             String messageKey = (speedLevel <= 1) ? "speed-reset" : "speed-updated";

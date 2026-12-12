@@ -47,7 +47,7 @@ public class HealCommand extends BaseCommand {
             target.setFoodLevel(20);
             target.setSaturation(20f);
             LangUtil.send(target, "healed-self");
-        });
+        }, sender);
 
         if (!self) {
             if (sender instanceof Player playerSender) {

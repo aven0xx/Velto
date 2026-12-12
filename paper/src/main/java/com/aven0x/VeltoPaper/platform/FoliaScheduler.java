@@ -77,7 +77,10 @@ public final class FoliaScheduler implements VeltoScheduler {
 
     @Override
     public void entity(Entity entity, Runnable task, Runnable retired) {
-        entity.getScheduler().run(plugin, t -> task.run(), retired);
+        // run() returns null, without calling retired, when the entity is already gone:
+        // honour the retired contract ourselves in that case.
+        ScheduledTask scheduled = entity.getScheduler().run(plugin, t -> task.run(), retired);
+        if (scheduled == null && retired != null) retired.run();
     }
 
     @Override

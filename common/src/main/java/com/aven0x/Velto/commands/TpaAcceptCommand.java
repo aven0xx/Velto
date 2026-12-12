@@ -69,7 +69,7 @@ public class TpaAcceptCommand extends BaseCommand {
         Location dest = target.getLocation().clone();
         PlayerUtil.onOwningRegion(requester, () ->
                 TeleportManager.getInstance().teleport(requester, dest,
-                        () -> LangUtil.send(requester, "tpa-teleported", Map.of("%target%", targetName))));
+                        () -> LangUtil.send(requester, "tpa-teleported", Map.of("%target%", targetName))), sender);
         return true;
     }
 

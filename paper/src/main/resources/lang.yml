@@ -116,6 +116,12 @@ invalid-player:
   type: chat
   message: "&#FF7070Player not found."
 
+# Sent to the command sender when the targeted player left before the action could run
+# (Folia only: the action is handed to the target's region and they were gone by then).
+target-left:
+  type: chat
+  message: "&#F1F1F1%target% &#FF7070left before the action could be applied."
+
 fed-self:
   type: chat
   message: "&#57E39AYou've been fed."

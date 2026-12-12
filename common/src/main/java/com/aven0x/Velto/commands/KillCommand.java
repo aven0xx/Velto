@@ -38,7 +38,7 @@ public class KillCommand extends BaseCommand {
             return true;
         }
 
-        PlayerUtil.onOwningRegion(target, () -> target.setHealth(0));
+        PlayerUtil.onOwningRegion(target, () -> target.setHealth(0), sender);
 
         if (sender instanceof Player playerSender) {
             LangUtil.send(playerSender, "player-killed");

@@ -50,7 +50,7 @@ public class SudoCommand extends BaseCommand {
         final String command = rawCmd.startsWith("/") ? rawCmd.substring(1) : rawCmd;
 
         // A command executed as a player must run on the region owning that player.
-        PlayerUtil.onOwningRegion(target, () -> Bukkit.dispatchCommand(target, command));
+        PlayerUtil.onOwningRegion(target, () -> Bukkit.dispatchCommand(target, command), sender);
 
         if (sender instanceof Player player) {
             Map<String, String> placeholders = new HashMap<>();

@@ -41,7 +41,7 @@ public class FeedCommand extends BaseCommand {
             target.setFoodLevel(20);
             target.setSaturation(20f);
             LangUtil.send(target, "fed-self");
-        });
+        }, sender);
 
         if (!self) {
             if (sender instanceof Player playerSender) {

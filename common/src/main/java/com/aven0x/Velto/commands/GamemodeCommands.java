@@ -115,7 +115,7 @@ public class GamemodeCommands {
             PlayerUtil.onOwningRegion(target, () -> {
                 target.setGameMode(mode);
                 LangUtil.send(target, getGamemodeLangKey(mode));
-            });
+            }, sender);
 
             /*
              * Envoie une confirmation à la personne ayant modifié
@@ -288,7 +288,7 @@ public class GamemodeCommands {
             PlayerUtil.onOwningRegion(target, () -> {
                 target.setGameMode(mode);
                 LangUtil.send(target, getGamemodeLangKey(mode));
-            });
+            }, sender);
 
             /*
              * Envoie une confirmation lorsque le mode d'un autre
