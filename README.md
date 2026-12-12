@@ -119,7 +119,7 @@ format.
 | 1.21.7 and less | ❌ Unsupported |
 | 1.21.8 - 1.21.11 | ✅ Supported |
 | 26.1 | ✅ Supported |
-| 26.2 | 🟢 LTS |
+| 26.2 | 🟢 LTS (until Spring 2027) |
 | 26.3 / 26.4 | ✅ Supported |
 
 > **LTS** (Long-Term Support) versions receive priority bug fixes and compatibility updates.
