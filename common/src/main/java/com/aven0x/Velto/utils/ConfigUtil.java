@@ -47,6 +47,11 @@ public class ConfigUtil {
         return VeltoPlugin.get().getConfig();
     }
 
+    // The plugin's FileConfiguration is not thread-safe. /setspawn, /setafkzone and /veltoreload
+    // can run on different region threads on Folia, so writes to config.yml, its saves and the
+    // uncached spawn read go through this lock.
+    private static final Object CONFIG_LOCK = new Object();
+
     public static void refreshCache() {
         FileConfiguration c = getConfig();
 
@@ -135,13 +140,17 @@ public class ConfigUtil {
     // === SPAWN ===
 
     public static void setSpawn(Location location) {
-        getConfig().set("spawn", location);
-        VeltoPlugin.get().saveConfig();
+        synchronized (CONFIG_LOCK) {
+            getConfig().set("spawn", location);
+            VeltoPlugin.get().saveConfig();
+        }
     }
 
     public static Location getSpawn() {
-        FileConfiguration c = getConfig();
-        return c.isLocation("spawn") ? c.getLocation("spawn") : null;
+        synchronized (CONFIG_LOCK) {
+            FileConfiguration c = getConfig();
+            return c.isLocation("spawn") ? c.getLocation("spawn") : null;
+        }
     }
 
     // === AFK ===
@@ -165,8 +174,10 @@ public class ConfigUtil {
     }
 
     public static void setAfkzone(Location location) {
-        getConfig().set("afkzone.location", location);
-        VeltoPlugin.get().saveConfig();
+        synchronized (CONFIG_LOCK) {
+            getConfig().set("afkzone.location", location);
+            VeltoPlugin.get().saveConfig();
+        }
         if (location == null || location.getWorld() == null) {
             cachedAfkzone = null;
         } else {
@@ -262,11 +273,15 @@ public class ConfigUtil {
     }
 
     public static void reload() {
-        VeltoPlugin.get().reloadConfig();
-        refreshCache();
+        synchronized (CONFIG_LOCK) {
+            VeltoPlugin.get().reloadConfig();
+            refreshCache();
+        }
     }
 
     public static void save() {
-        VeltoPlugin.get().saveConfig();
+        synchronized (CONFIG_LOCK) {
+            VeltoPlugin.get().saveConfig();
+        }
     }
 }
