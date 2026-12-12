@@ -2,10 +2,11 @@
 
 Roadmap for completing the recode (0.8-Recode) before it is merged into main.
 Priorities: [BLOCKER] must be done before merging into main, [IMPORTANT] should be
-done for the release, [RELEASE] docs & release prep.
+done for the release, [RELEASE] docs & release prep. [DECIDED] marks a decision that
+has been made and needs no further work.
 
 ================================================================================
-TO REVIEW
+PLANNED (accepted)
 ================================================================================
 
 [BLOCKER]
@@ -35,9 +36,9 @@ TO REVIEW
    - Same, lower risk: ConfigUtil.setSpawn / setAfkzone call saveConfig() from region
      threads.
 
-5. folia-supported: true (paper-plugin.yml)
-   - Decide whether to keep it enabled or turn it off until the Folia smoke test
-     (item 2) passes.
+5. folia-supported: true (paper-plugin.yml) [DECIDED]
+   - Kept enabled: Folia support ships with this recode. Folia is currently being
+     tested (see item 2).
 
 [IMPORTANT]
 
@@ -71,8 +72,8 @@ TO REVIEW
    - New /delwarp command.
    - Fix: normal chat now counts as AFK activity.
 
-10. Final version number
-   - Pick the release version for the merge ("0.8-Recode" is a working label).
+10. Version number [DECIDED]
+   - The release keeps 0.8-Recode.
 
 11. "F-xx" audit report references
    - Code comments ("report F-83") and commit messages point to an audit report that is
@@ -82,7 +83,7 @@ TO REVIEW
    - Keep this file up to date as items are done.
 
 ================================================================================
-ARCHITECTURE: MORE SHARED CODE IN COMMON
+ARCHITECTURE: MORE SHARED CODE IN COMMON (accepted)
 ================================================================================
 Direction: common becomes the home of everything that does not need a
 platform-only API, so there is far less duplicated code. paper and bukkit shrink to
