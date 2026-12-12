@@ -80,40 +80,83 @@ public final class EconomyManager {
     }
 
     // === Balances (stored per-player in userdata, persisted immediately on change) ===
+    //
+    // Every read-modify-write of a balance runs under that account's lock. On Folia, commands,
+    // Vault calls from other plugins and the console can touch the same account from different
+    // region threads at once; without the lock two concurrent deposits could lose one, or two
+    // withdrawals could both pass the funds check. A fixed set of striped locks keeps memory
+    // bounded (no per-player lock map to grow); two accounts may share a stripe, which only
+    // costs a little contention, never correctness.
+
+    private static final int LOCK_STRIPES = 64;
+    private static final Object[] LOCKS = new Object[LOCK_STRIPES];
+
+    static {
+        for (int i = 0; i < LOCK_STRIPES; i++) LOCKS[i] = new Object();
+    }
+
+    private static int stripe(UUID uuid) {
+        return Math.floorMod(uuid.hashCode(), LOCK_STRIPES);
+    }
+
+    private static Object lockFor(UUID uuid) {
+        return LOCKS[stripe(uuid)];
+    }
 
     public static double getBalance(UUID uuid) {
-        return UserdataManager.getData(uuid).getDouble("economy.balance", startingBalance);
+        synchronized (lockFor(uuid)) {
+            return UserdataManager.getDouble(uuid, "economy.balance", startingBalance);
+        }
     }
 
     public static void setBalance(UUID uuid, double amount) {
-        UserdataManager.set(uuid, "economy.balance", Math.max(0.0, amount));
-        UserdataManager.save(uuid);
+        synchronized (lockFor(uuid)) {
+            UserdataManager.set(uuid, "economy.balance", Math.max(0.0, amount));
+            UserdataManager.save(uuid);
+        }
     }
 
     public static void add(UUID uuid, double amount) {
         if (amount <= 0) return;
-        setBalance(uuid, getBalance(uuid) + amount);
+        synchronized (lockFor(uuid)) {
+            setBalance(uuid, getBalance(uuid) + amount);
+        }
     }
 
     // Forced admin subtraction; clamps at zero instead of failing.
     public static void subtract(UUID uuid, double amount) {
         if (amount <= 0) return;
-        setBalance(uuid, getBalance(uuid) - amount);
+        synchronized (lockFor(uuid)) {
+            setBalance(uuid, getBalance(uuid) - amount);
+        }
     }
 
     // Strict withdrawal used for transfers: fails (no change) if funds are insufficient.
+    // The funds check and the debit happen under the same lock, so they can't be split.
     public static boolean withdraw(UUID uuid, double amount) {
         if (amount <= 0) return true;
-        double balance = getBalance(uuid);
-        if (balance < amount) return false;
-        setBalance(uuid, balance - amount);
-        return true;
+        synchronized (lockFor(uuid)) {
+            double balance = getBalance(uuid);
+            if (balance < amount) return false;
+            setBalance(uuid, balance - amount);
+            return true;
+        }
     }
 
+    // Debits `from` and credits `to` as one step: both accounts are locked for the whole
+    // transfer, always in stripe order, so two opposite transfers can't deadlock.
     public static boolean transfer(UUID from, UUID to, double amount) {
-        if (!withdraw(from, amount)) return false;
-        add(to, amount);
-        return true;
+        int a = stripe(from);
+        int b = stripe(to);
+        Object first = LOCKS[Math.min(a, b)];
+        Object second = LOCKS[Math.max(a, b)];
+        synchronized (first) {
+            synchronized (second) {   // same object when both share a stripe; locks are reentrant
+                if (!withdraw(from, amount)) return false;
+                add(to, amount);
+                return true;
+            }
+        }
     }
 
     public static void resetBalance(UUID uuid) {

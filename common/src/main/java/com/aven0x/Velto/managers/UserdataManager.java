@@ -99,6 +99,13 @@ public final class UserdataManager {
         }
     }
 
+    public static double getDouble(UUID uuid, String key, double def) {
+        YamlConfiguration yaml = getData(uuid);
+        synchronized (yaml) {
+            return yaml.getDouble(key, def);
+        }
+    }
+
     public static boolean getBoolean(UUID uuid, String key, boolean def) {
         YamlConfiguration yaml = getData(uuid);
         synchronized (yaml) {
