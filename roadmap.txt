@@ -115,9 +115,23 @@ A2. Shared lifecycle
      listeners, storage, shutdown order). VeltoPaper / VeltoBukkit only install their
      platform implementations (scheduler, command registrar, chat) and call it.
 
-A3. Shared command list
-   - A command registry in common lists every command once. Each platform only provides
-     a registrar (interface in common) plus its platform-only extras (/anvil on Paper).
+A3. Command abstraction: commands live in common
+   - Every command class and its registration live in common: one command registry
+     lists every command once.
+   - Commands never call a platform-only API themselves. When an action differs between
+     platforms, the command calls a platform interface declared in common (working
+     name: CommandAbstraction), implemented once in paper and once in bukkit and
+     installed in onEnable, like Schedulers.
+   - Examples of actions behind it: opening the anvil GUI (Paper only), opening a
+     crafting table, sending rich messages (with A5), registering commands with the
+     server (Brigadier on Paper, CommandMap via reflection on Bukkit). Teleport already
+     goes through VeltoScheduler.teleport.
+   - Platform-only features become capability checks: the bukkit implementation
+     reports the anvil as unsupported, so /anvil is simply not registered there.
+     AnvilCommand moves to common and the Paper-only command class disappears.
+   - Keep the interface small: only actions that really differ between platforms go
+     through it. Plain Bukkit API calls that work everywhere stay direct calls in
+     common (do not wrap the whole Bukkit API).
 
 A4. Shared chat logic
    - A chat formatter in common (format/group resolution, PlaceholderAPI, join/quit
