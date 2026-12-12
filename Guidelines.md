@@ -55,7 +55,7 @@ Do NOT run `./gradlew build` at the root — it is intentionally blocked.
 
 ## Configuration Files
 
-Shipped as default resources (`paper/src/main/resources/` and `bukkit/src/main/resources/` — keep both copies in sync) and extracted into the plugin's data folder on first run.
+Shipped as default resources (one copy, in `common/src/main/resources/`, shaded into both jars) and extracted into the plugin's data folder on first run. Permission nodes are listed once in `common/permissions.txt` and expanded into `plugin.yml` / `paper-plugin.yml` at build time.
 
 | File | Purpose |
 |------|---------|

@@ -98,12 +98,8 @@ already cleared on quit). Same shape as `WarpManager` — one in-memory
 lane, snapshotting the map on the calling thread first), because this can be written on
 every AFK transition for every player, which is a much hotter path than `/setwarp`.
 
-> **Note:** `afkposition.yml` also exists as a checked-in file under
-> `paper/src/main/resources/` and `bukkit/src/main/resources/` — but it's empty and
-> `AfkPositionStorage.init()` never calls `saveResource()` for it (it just
-> `file.createNewFile()`s directly in the data folder if missing). The two committed
-> copies aren't functioning as shipped templates the way `kits.yml`/`economy.yml` are;
-> the real, live file only ever exists under the plugin's data folder at runtime.
+> **Note:** `afkposition.yml` has no shipped template: `AfkPositionStorage.init()`
+> `file.createNewFile()`s it directly in the data folder if missing.
 
 ### `spawn` / AFK zone → `config.yml`
 

@@ -79,9 +79,9 @@ with a raw `sender.hasPermission(...)`, since there's no fixed key to override i
 `commands.yml` for an admin-defined, open-ended kit list.
 
 All permission nodes are declared (undocumented `default`, i.e. Bukkit's built-in
-default of **op-only**) as children of `velto.*` in `bukkit/src/main/resources/plugin.yml`
-and `paper/src/main/resources/paper-plugin.yml` — **both files must be updated
-together**, they're not generated from one source. Nothing is granted to normal
+default of **op-only**) as children of `velto.*`. The list lives in
+`common/permissions.txt`; the build expands it into both `plugin.yml` and
+`paper-plugin.yml`. Nothing is granted to normal
 players by default; every server is expected to wire nodes up through a permissions
 plugin (LuckPerms, etc.).
 

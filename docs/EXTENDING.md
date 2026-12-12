@@ -49,19 +49,20 @@ that heavier case).
    ```
    Both files use a wildcard import (`com.aven0x.Velto.commands.*`), so a new class in
    `common/commands` resolves automatically — no import line needed.
-3. **Add it to `commands.yml`** in both `paper/src/main/resources/` and
-   `bukkit/src/main/resources/`:
+3. **Add it to `commands.yml`** in `common/src/main/resources/`:
    ```yaml
    foo:
      enabled: true
      aliases: []
    ```
-4. **Add its messages to `lang.yml`** in both resource folders — see
+4. **Add its messages to `lang.yml`** (same folder) — see
    [CONFIGURATION.md](CONFIGURATION.md#langyml) for the message format.
-5. **Add its permission node(s)** to `bukkit/src/main/resources/plugin.yml` **and**
-   `paper/src/main/resources/paper-plugin.yml`, as children of `velto.*`:
-   ```yaml
-   velto.foo: true
+5. **Add its permission node(s)** to `common/permissions.txt`, one per line, at the
+   place they should appear in the descriptors (append `  paper-only` for a node that
+   only exists on Paper). The build adds them as children of `velto.*` in both
+   `plugin.yml` and `paper-plugin.yml`:
+   ```
+   velto.foo
    ```
 6. **Manually review, since you likely can't compile-check.** This sandbox's network
    policy blocks the Paper/Spigot Maven repos, so a real `./gradlew :paper:build` may
@@ -128,15 +129,12 @@ as the simple/complex reference points, both documented in detail in
    separately, a `reload()` if external edits should be picked up by `/veltoreload`
    without losing in-memory state made through your own commands (`WarpManager`
    re-reads from disk in `reload()` for exactly this reason).
-2. **If it needs its own config file**, create it under both
-   `paper/src/main/resources/` and `bukkit/src/main/resources/`, and load it with
+2. **If it needs its own config file**, create it under
+   `common/src/main/resources/`, and load it with
    `saveResource(name, false)` if missing (see `KitManager.load()` /
    `EconomyManager.load()` for the pattern) — **unless** it's meant to be pure runtime
    state with no shipped template, in which case follow `AfkPositionStorage`'s
-   `file.createNewFile()` approach instead and don't bother committing an empty
-   resource copy (there's already one stray, unused example of that mistake —
-   `afkposition.yml` under `src/main/resources` — documented in
-   [DATA_STORAGE.md](DATA_STORAGE.md), don't repeat it).
+   `file.createNewFile()` approach instead and don't commit an empty resource copy.
 3. **Wire init/load into both `onEnable()`s** (`VeltoPaper.java`,
    `VeltoBukkit.java`), in the same relative order as the existing calls (config
    loading before manager construction before command registration) — see
@@ -188,8 +186,8 @@ safety explanation.
 
 ## Adding a new config file
 
-Follow `kits.yml`/`economy.yml`: create the resource under both platforms'
-`src/main/resources/`, load it in your manager with the "extract via `saveResource` if
+Follow `kits.yml`/`economy.yml`: create the resource under
+`common/src/main/resources/`, load it in your manager with the "extract via `saveResource` if
 missing, then `YamlConfiguration.loadConfiguration(file)`" pattern, cache whatever
 values are read often into fields rather than re-parsing YAML on every access (see
 `ConfigUtil.refreshCache()` / `EconomyManager.load()`), and add a reload step to
@@ -203,9 +201,9 @@ For a plain new command:
 
 - [ ] `BaseCommand` subclass in `common/commands` (or `paper/commands` if Paper-only)
 - [ ] Registered in both `CommandManager`s (or just Paper's)
-- [ ] Entry in both `commands.yml`
-- [ ] Messages in both `lang.yml`
-- [ ] Permission node(s) in both `plugin.yml` / `paper-plugin.yml`
+- [ ] Entry in `commands.yml`
+- [ ] Messages in `lang.yml`
+- [ ] Permission node(s) in `common/permissions.txt`
 - [ ] Console-support decision made deliberately, not by omission
 - [ ] Scheduling / thread-safety reviewed for Folia (SPI, `onOwningRegion`, snapshots) —
       see [FOLIA.md](FOLIA.md)

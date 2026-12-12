@@ -65,11 +65,23 @@ configure([project(':paper'), project(':bukkit')]) {
     }
 
     tasks.named('processResources') {
+        // velto.* children, from the single list in common/permissions.txt.
+        def permissionsFile = rootProject.file('common/permissions.txt')
+        def isPaper = project.name == 'paper'
+        def permissions = permissionsFile.readLines('UTF-8')
+                .collect { it.trim() }
+                .findAll { it && !it.startsWith('#') }
+                .collect { it.split(/\s+/) }
+                .findAll { isPaper || !it.contains('paper-only') }
+                .collect { "      ${it[0]}: true" }
+                .join('\n')
+
         filteringCharset = 'UTF-8'
         inputs.property('version', project.version)
+        inputs.file(permissionsFile)
 
         filesMatching(['plugin.yml', 'paper-plugin.yml']) {
-            expand(version: project.version.toString())
+            expand(version: project.version.toString(), permissions: permissions)
         }
     }
 }

@@ -1,19 +1,10 @@
 # Configuration Files
 
-All of these are **shipped resources** — they live under `paper/src/main/resources/`
-and `bukkit/src/main/resources/` (duplicated, one copy per module) and are copied out
-to the plugin's data folder on first run via `saveResource(...)` (Bukkit's standard
-"extract if missing" behavior). **When you change one, change both copies** — nothing
-keeps them in sync automatically. A quick sanity check:
-
-```bash
-diff paper/src/main/resources/lang.yml bukkit/src/main/resources/lang.yml
-```
-
-should be empty for every file in the table below except `plugin.yml`/`paper-plugin.yml`
-(which are structurally different file *formats*, see below) — `config.yml` currently
-has one harmless one-line drift (a version-number comment) that predates this
-documentation; don't treat that as a template for intentional divergence.
+All of these are **shipped resources**. They live once, under
+`common/src/main/resources/`, are shaded into both jars, and are copied out to the
+plugin's data folder on first run via `saveResource(...)` (Bukkit's standard "extract if
+missing" behavior). The exceptions are the plugin descriptors, `bukkit/.../plugin.yml`
+and `paper/.../paper-plugin.yml` (see below).
 
 For **runtime-generated** data (userdata, warps, AFK positions) rather than
 ship-and-edit config, see [DATA_STORAGE.md](DATA_STORAGE.md) instead.
@@ -156,10 +147,10 @@ vault:
 
 These are two **structurally different** manifest formats (Paper's supports a native
 `dependencies.server` block with `load`/`required`; Bukkit's uses the classic
-`softdepend` list), so they can't be a single shared file — but their `permissions:`
-trees should always list the exact same nodes. The one intentional platform
-difference is `velto.anvil` (paper-plugin.yml only, since `/anvil` doesn't exist on
-Bukkit).
+`softdepend` list), so they can't be a single shared file. Their `velto.*` children are
+generated from one list, `common/permissions.txt`: the build expands it into the
+`${permissions}` line of each file. Nodes marked `paper-only` (today `velto.anvil`, since
+`/anvil` doesn't exist on Bukkit) only go into the Paper jar.
 
 Every node lives under `velto.*` as a `children` map (all `true`, meaning granting
 `velto.*` grants everything) — no node sets an explicit `default`, so Bukkit's
