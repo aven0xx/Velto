@@ -16,13 +16,15 @@ Velto/
 │       ├── managers/       stateful singletons (TeleportManager, UserdataManager, EconomyManager, ...)
 │       ├── listeners/      Bukkit event listeners
 │       ├── integrations/   optional soft-dependency hooks (Vault)
-│       ├── platform/       the scheduler SPI (VeltoScheduler, VeltoTask, Schedulers) — see FOLIA.md
-│       └── utils/          stateless/static helpers (LangUtil, ConfigUtil, CommandUtil, ...)
+│       ├── platform/       the platform SPIs: scheduler (VeltoScheduler, VeltoTask, Schedulers — see FOLIA.md)
+│       │                   and messaging (VeltoMessenger, TextPart, Messengers)
+│       └── utils/          stateless/static helpers (LangUtil, ColorUtil, ConfigUtil, CommandUtil, ...)
 ├── bukkit/   Bukkit/Spigot entry point (com.aven0x.VeltoBukkit.VeltoBukkit)
 │   └── src/main/java/com/aven0x/VeltoBukkit/
 │       ├── managers/CommandManager.java       registers every command
 │       ├── managers/ChatManager.java          legacy chat formatting (AsyncPlayerChatEvent)
 │       ├── platform/BukkitSchedulerAdapter.java  VeltoScheduler on the classic BukkitScheduler
+│       ├── platform/BukkitMessenger.java      VeltoMessenger on BungeeCord chat + Bukkit boss bars
 │       └── utils/DynamicCommandRegistrar.java reflection-based command registration
 ├── paper/    Paper entry point (com.aven0x.VeltoPaper.VeltoPaper)
 │   └── src/main/java/com/aven0x/VeltoPaper/
@@ -30,6 +32,7 @@ Velto/
 │       ├── managers/CommandManager.java       registers every command (+ anvil)
 │       ├── managers/ChatManager.java          Adventure-based chat formatting (AsyncChatEvent)
 │       ├── platform/FoliaScheduler.java       VeltoScheduler on Folia's region schedulers
+│       ├── platform/AdventureMessenger.java   VeltoMessenger on Adventure
 │       └── utils/DynamicCommandRegistrar.java Brigadier-based command registration
 ├── build.gradle           root: shared repos, blocks the root `build` task on purpose
 ├── settings.gradle        declares the 3 modules
@@ -108,14 +111,30 @@ patterns, the Bukkit-compat guarantee, and how to test it) is in [FOLIA.md](FOLI
 read it before adding anything that schedules, teleports, mutates another player, or
 iterates the online-player list.
 
+## Messaging: the `VeltoMessenger` SPI
+
+Same pattern for chat output. Paper deprecates the BungeeCord chat API, `ChatColor`,
+`sendTitle(String...)` and `Bukkit.createBossBar`, while Spigot has no Adventure. So
+`LangUtil` (in `common`) only parses `lang.yml`, applies placeholders and schedules
+repeats; it builds each message as `TextPart`s (legacy `§`-colored text from
+`ColorUtil.colorize`, plus optional click/hover) and hands them to `Messengers.get()`:
+
+- `AdventureMessenger` (paper): Adventure components, titles, action bars and boss bars.
+- `BukkitMessenger` (bukkit): BungeeCord chat components and Bukkit boss bars.
+
+Messages without placeholders are rendered once when `lang.yml` loads. Commands keep using
+`LangUtil.send` / `sendGlobal` / `sendGlobalRaw`; nothing in `common` should import
+`net.md_5.bungee` or `net.kyori`.
+
 ## Plugin lifecycle (`onEnable`)
 
 Both `VeltoPaper.onEnable()` and `VeltoBukkit.onEnable()` follow the same sequence
 (they're kept in lock-step manually — there's no shared base class):
 
 1. `VeltoPlugin.set(this)`, immediately followed by `Schedulers.set(...)` (the platform's
-   `FoliaScheduler`/`BukkitSchedulerAdapter`) — both must happen before anything else
-   touches `VeltoPlugin.get()` or schedules work.
+   `FoliaScheduler`/`BukkitSchedulerAdapter`) and `Messengers.set(...)`
+   (`AdventureMessenger`/`BukkitMessenger`) — all must happen before anything else
+   touches `VeltoPlugin.get()`, schedules work or loads `lang.yml`.
 2. `saveDefaultConfig()` + `ConfigUtil.refreshCache()` — load `config.yml`, cache its values.
 3. Load the other shipped config files: `LangUtil.load()`, `CommandUtil.load()`,
    `KitManager.load()`, `WarpManager.init(getDataFolder())`, `EconomyManager.load()`,

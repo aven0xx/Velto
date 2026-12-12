@@ -123,13 +123,14 @@ support" change), so Folia will load the plugin — treat it as an enable-for-te
 switch, not a certification. The smoke test below is still the gate before relying on
 Folia in production, which is what the "Recode"/partial-support version label signals.
 
+Also done: **the Adventure migration of `LangUtil`.** Messages go through the
+`VeltoMessenger` SPI (see [ARCHITECTURE.md](ARCHITECTURE.md#messaging-the-veltomessenger-spi)):
+Adventure on Paper/Folia, BungeeCord chat on Spigot, so neither jar depends on the other's
+API. Item names and lore (`/rename`, `/itemlore`, kit preview) still use the legacy String
+API.
+
 Deferred, on purpose:
 
-- **The Adventure migration** (boss bars / titles / action bars → `net.kyori.adventure`)
-  is intentionally left as the legacy `net.md_5.bungee` API. Adventure is **not** bundled
-  in spigot-api (only paper-api), so moving `LangUtil` to it would break the `bukkit` jar.
-  Cost: a few deprecated calls plus a mild, unlikely boss-bar-registry concern on Folia —
-  not a blocker.
 - **`/killall` on Folia** clears entities within ~8 chunks of the caller (the region it
   runs on) instead of a whole world — there is no consistent cross-region entity list. It
   stays world-wide on Spigot/Paper. Feedback reads "near you" on Folia so the narrowed
@@ -141,7 +142,7 @@ The failure mode on Folia is loud: a mis-scheduled call throws a
 `Thread failed main thread check` (or `UnsupportedOperationException`). So the strategy is
 to exercise each lane across **multiple regions** and watch the console.
 
-**Setup:** Folia 1.21.8, at least two players **far apart** — different dimensions is the
+**Setup:** a current Folia 26.x build, at least two players **far apart** — different dimensions is the
 surest way to guarantee different regions. A single player in one spot won't exercise
 cross-region paths. Keep the console open; after the session grep the log:
 
@@ -167,7 +168,9 @@ in the overworld** hits `entityTimer` + `owns` + `teleport` + `entity` at once a
 dimension boundary. If that's clean, the core of the migration is sound.
 
 Also run the full session on **plain Paper** and **Spigot** as a regression check — the
-same jars must behave exactly as before.
+same jars must behave exactly as before. On each platform, check that `lang.yml` output
+still looks right: hex colors, a clickable/hoverable message (`/kit` list), a title, an
+action bar and a boss bar (`/notiftest`, `/alert`).
 
 ## Adding Folia-safe code
 
