@@ -101,7 +101,8 @@ Duplication today (measured on recode):
      types); format resolution, PlaceholderAPI hook and join/quit logic are duplicated.
    - VeltoPaper / VeltoBukkit: the onEnable/onDisable sequence is kept in lock-step
      manually, with no shared base.
-   - CommandManager: the 54 register(...) calls are duplicated (only anvil differs).
+   - CommandManager: the 54 register(...) calls exist in both modules (only anvil
+     differs). Kept per platform on purpose, see A3.
    - build.gradle: the same dependency blocks repeated in the three modules.
 
 A1. Shared resources
@@ -115,20 +116,18 @@ A2. Shared lifecycle
      listeners, storage, shutdown order). VeltoPaper / VeltoBukkit only install their
      platform implementations (scheduler, command registrar, chat) and call it.
 
-A3. Command abstraction: commands live in common
-   - Every command class and its registration live in common: one command registry
-     lists every command once.
-   - Commands never call a platform-only API themselves. When an action differs between
-     platforms, the command calls a platform interface declared in common (working
-     name: CommandAbstraction), implemented once in paper and once in bukkit and
-     installed in onEnable, like Schedulers.
-   - Examples of actions behind it: opening the anvil GUI (Paper only), opening a
-     crafting table, sending rich messages (with A5), registering commands with the
-     server (Brigadier on Paper, CommandMap via reflection on Bukkit). Teleport already
-     goes through VeltoScheduler.teleport.
-   - Platform-only features become capability checks: the bukkit implementation
-     reports the anvil as unsupported, so /anvil is simply not registered there.
-     AnvilCommand moves to common and the Paper-only command class disappears.
+A3. Command abstraction: command code in common, CommandManager per platform
+   - CommandManager stays different on each platform, and stays that way. Both register
+     the same commands; the Paper one also registers bonus Paper-only commands (e.g.
+     /anvil).
+   - The code of every command is universal and lives in common, bonus commands
+     included. No command class lives in paper or bukkit anymore.
+   - When a command needs an action that only Paper (or only Bukkit) can do, it hands it
+     to a platform module through an interface declared in common (working name:
+     CommandAbstraction), implemented in paper and in bukkit and installed in onEnable,
+     like Schedulers.
+   - Examples: opening the anvil GUI (Paper module), sending rich messages (with A5).
+     Teleport already goes through VeltoScheduler.teleport.
    - Keep the interface small: only actions that really differ between platforms go
      through it. Plain Bukkit API calls that work everywhere stay direct calls in
      common (do not wrap the whole Bukkit API).
