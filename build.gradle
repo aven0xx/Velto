@@ -6,7 +6,21 @@ allprojects {
         mavenCentral()
         maven { url = 'https://repo.papermc.io/repository/maven-public/' } // For Paper
         maven { url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/' } // For Spigot
-        maven { url = 'https://oss.sonatype.org/content/repositories/snapshots/' } // For Adventure Platform
+    }
+}
+
+// Every module compiles for Java 21 (the bytecode level the supported servers run), whatever
+// JDK launches Gradle. Bump this, and the CI workflow's JDK, together.
+subprojects {
+    plugins.withId('java') {
+        java {
+            toolchain {
+                languageVersion = JavaLanguageVersion.of(21)
+            }
+        }
+        tasks.withType(JavaCompile).configureEach {
+            options.encoding = 'UTF-8'
+        }
     }
 }
 

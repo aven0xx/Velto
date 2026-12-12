@@ -5,23 +5,18 @@ plugins {
 
 jar {
     archiveBaseName.set('Velto-common')
-    archiveVersion.set('0.7.0')
 }
 
 repositories {
     mavenCentral()
     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
-    maven { url = 'https://repo.extendedclip.com/content/repositories/placeholderapi/' }
+    maven { url = 'https://repo.helpch.at/releases/' } // PlaceholderAPI
     maven { url = 'https://jitpack.io' }
 }
 
 dependencies {
     // Core API for Spigot plugin development
     compileOnly 'org.spigotmc:spigot-api:1.21.8-R0.1-SNAPSHOT'
-
-    // Example shared dependencies—add yours as needed
-    implementation 'com.google.guava:guava:33.2.0-jre'
-    implementation 'org.apache.commons:commons-lang3:3.14.0'
 
     // If you use PlaceholderAPI in common as well:
     compileOnly 'me.clip:placeholderapi:2.11.6'
@@ -37,7 +32,6 @@ dependencies {
 tasks {
     shadowJar {
         archiveBaseName.set('Velto-common')
-        archiveVersion.set('0.7.1')
         archiveClassifier.set('') // matches jar name
         // No relocate
     }

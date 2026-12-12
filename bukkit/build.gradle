@@ -6,7 +6,7 @@ plugins {
 repositories {
     mavenCentral()
     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
-    maven { url = 'https://repo.extendedclip.com/content/repositories/placeholderapi/' }
+    maven { url = 'https://repo.helpch.at/releases/' } // PlaceholderAPI
     maven { url = 'https://jitpack.io' }
 }
 
