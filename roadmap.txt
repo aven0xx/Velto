@@ -82,6 +82,60 @@ TO REVIEW
    - Keep this file up to date as items are done.
 
 ================================================================================
+ARCHITECTURE: MORE SHARED CODE IN COMMON
+================================================================================
+Direction: common becomes the home of everything that does not need a
+platform-only API, so there is far less duplicated code. paper and bukkit shrink to
+thin layers: their entry point plus implementations of interfaces defined in common
+(the VeltoScheduler pattern). Rule for new code: it goes into common by default; a
+class lives in paper/bukkit only if it needs a platform-only API, behind an
+interface declared in common.
+
+Duplication today (measured on recode):
+   - Default resources: config.yml, lang.yml (1012 lines), commands.yml, kits.yml,
+     economy.yml and afkposition.yml exist in both modules, kept in sync by hand
+     (identical except a header comment in config.yml).
+   - plugin.yml / paper-plugin.yml: the 68 permission nodes are declared twice
+     (the only difference is velto.anvil).
+   - ChatManager: ~175 lines in each module, only ~38 lines differ (event and message
+     types); format resolution, PlaceholderAPI hook and join/quit logic are duplicated.
+   - VeltoPaper / VeltoBukkit: the onEnable/onDisable sequence is kept in lock-step
+     manually, with no shared base.
+   - CommandManager: the 54 register(...) calls are duplicated (only anvil differs).
+   - build.gradle: the same dependency blocks repeated in the three modules.
+
+A1. Shared resources
+   - Move the default YAML files into common/src/main/resources: one source, shaded into
+     both jars. The "keep both copies in sync" rule in Guidelines.md goes away.
+   - Build the permission list of plugin.yml and paper-plugin.yml from a single source
+     (e.g. a shared file expanded by processResources).
+
+A2. Shared lifecycle
+   - A VeltoCore class in common runs the enable/disable sequence (config, managers,
+     listeners, storage, shutdown order). VeltoPaper / VeltoBukkit only install their
+     platform implementations (scheduler, command registrar, chat) and call it.
+
+A3. Shared command list
+   - A command registry in common lists every command once. Each platform only provides
+     a registrar (interface in common) plus its platform-only extras (/anvil on Paper).
+
+A4. Shared chat logic
+   - A chat formatter in common (format/group resolution, PlaceholderAPI, join/quit
+     messages, ignore check, AFK activity). The platform ChatManager only turns its
+     event into a call to the formatter.
+
+A5. Shared messaging
+   - LangUtil renders through a platform interface (same work as TO REVIEW item 7):
+     message logic in common, Adventure / BungeeCord-chat rendering in the platforms.
+
+A6. Shared build configuration
+   - Declare dependencies and versions once (root build.gradle subprojects block or a
+     Gradle version catalog) instead of repeating them in each module.
+
+Docs: update docs/ARCHITECTURE.md ("Why split commands/managers into common but
+duplicate registration?"), docs/EXTENDING.md and Guidelines.md as each step lands.
+
+================================================================================
 IDEAS (accepted)
 ================================================================================
 New features approved for the roadmap. Like everything in Velto, each one must be
