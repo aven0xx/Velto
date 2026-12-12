@@ -1,3 +1,82 @@
 #Velto Roadmap
 
-WILL BE UPDATED LATER ON
+Roadmap for completing the recode (0.8-Recode) before it is merged into main.
+Priorities: [BLOCKER] must be done before merging into main, [IMPORTANT] should be
+done for the release, [RELEASE] docs & release prep.
+
+================================================================================
+TO REVIEW
+================================================================================
+
+[BLOCKER]
+
+1. First build
+   - None of the recode commits has been compiled (the commit messages say "not
+     build-verified"). Run ./gradlew :paper:build and ./gradlew :bukkit:build and fix
+     any compile errors.
+   - Add a GitHub Actions workflow that builds both jars on every push.
+
+2. Smoke tests on Spigot / Paper / Folia
+   - Run the checklist in docs/FOLIA.md ("Testing on Folia") on Folia, plus a regression
+     pass on plain Paper and Spigot.
+   - Update the test setup in docs/FOLIA.md (it still says "Folia 1.21.8").
+
+3. Economy thread-safety (EconomyManager)
+   - add / subtract / withdraw / transfer read the balance and write it back in two
+     unguarded steps, and getBalance reads the YAML without synchronized.
+   - On Folia, a /pay and a Vault deposit (e.g. a shop on another region) can hit the
+     same account at the same time: lost update or a withdraw that overdraws.
+   - Make each balance mutation atomic per account (e.g. a per-UUID lock around the
+     read-modify-write, transfer included).
+
+4. WarpManager / ConfigUtil thread-safety
+   - WarpManager mutates and synchronously saves a shared YamlConfiguration with no
+     lock: two /setwarp or /delwarp from different regions can collide.
+   - Same, lower risk: ConfigUtil.setSpawn / setAfkzone call saveConfig() from region
+     threads.
+
+5. folia-supported: true (paper-plugin.yml)
+   - Decide whether to keep it enabled or turn it off until the Folia smoke test
+     (item 2) passes.
+
+[IMPORTANT]
+
+6. Build cleanup
+   - Remove Guava and commons-lang3 from common: unused, shaded unrelocated into both
+     jars (~4 MB per jar).
+   - Declare the Java toolchain explicitly (21 for now) instead of depending on the
+     JDK that runs Gradle.
+   - Remove the dead oss.sonatype.org repository from the root build.gradle.
+   - Fix the hard-coded archiveVersion values (0.7.0 / 0.7.1) in common/build.gradle.
+
+7. Message rendering SPI (Adventure migration)
+   - The "Deferred" item of docs/FOLIA.md. Add a platform-neutral messaging interface
+     in common (same pattern as VeltoScheduler): Adventure implementation in paper,
+     BungeeCord-chat implementation in bukkit.
+   - Paper 26.4 still ships the BungeeCord chat API but deprecates it, along with
+     ChatColor, sendTitle(String...), Bukkit.createBossBar and String display
+     names/lore: this is the most likely next breakage.
+
+8. Silent drop in PlayerUtil.onOwningRegion
+   - If the target logs out right before the region hop, the action is dropped without
+     telling the command sender. Give the sender feedback (retired callback).
+
+[RELEASE]
+
+9. Release notes - document the behaviour changes:
+   - /killall on Folia only clears entities near the player and ignores [world].
+   - Kit reward commands are fire-and-forget: a failing reward command no longer marks
+     the delivery as failed.
+   - /sun /rain /thunder no longer need minecraft:weather and use Velto's own message.
+   - New /delwarp command.
+   - Fix: normal chat now counts as AFK activity.
+
+10. Final version number
+   - Pick the release version for the merge ("0.8-Recode" is a working label).
+
+11. "F-xx" audit report references
+   - Code comments ("report F-83") and commit messages point to an audit report that is
+     not in the repo. Either add the report to docs/ or remove the references.
+
+12. Roadmap
+   - Keep this file up to date as items are done.
