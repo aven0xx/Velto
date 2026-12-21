@@ -9,6 +9,7 @@ directly. "Persisted?" points to [DATA_STORAGE.md](DATA_STORAGE.md) for detail.
 
 | Class | Role |
 |---|---|
+| `VeltoCore` | The enable/disable sequence shared by both platforms (`enable(plugin, platform)`, `disable()`); `VeltoPaper`/`VeltoBukkit` only call it — see [ARCHITECTURE.md](ARCHITECTURE.md#plugin-lifecycle-onenable). |
 | `VeltoPlugin` | Static holder for the active `JavaPlugin` instance. Every other `common` class calls `VeltoPlugin.get()` instead of holding its own plugin reference — see [ARCHITECTURE.md](ARCHITECTURE.md). |
 | `ConfigUtil` | Loads/caches `config.yml` into `volatile` static fields (`refreshCache()`); owns `spawn` and `afkzone` location read/write directly (uncached, since they change rarely and are read even more rarely). |
 | `LangUtil` | Loads/parses `lang.yml` into a pre-built message cache and renders it through the platform `VeltoMessenger` (Adventure on Paper, BungeeCord chat on Spigot); `send`/`sendGlobal`/`sendGlobalRaw` are the only way commands should message players — see [CONFIGURATION.md](CONFIGURATION.md#langyml) and [ARCHITECTURE.md](ARCHITECTURE.md#messaging-the-veltomessenger-spi). |
@@ -66,9 +67,25 @@ All five below are pure `ConcurrentHashMap`/`Set`-backed, not persisted (see
 
 | Class | Role |
 |---|---|
-| `ServerUtil` | `isPaper()` — runtime Paper detection via `Class.forName` probing, used where shared `common` code needs to branch without a compile-time Paper dependency. |
-| `PlayerUtil` | `isVanished(player)` — metadata-based check compatible with EssentialsX/SuperVanish-style vanish plugins. Used to suppress AFK/chat broadcasts for vanished players. |
-| `CommandRegistrar` (interface in `common`; `PaperCommandRegistrar` / `BukkitCommandRegistrar`) | Wires a `BaseCommand` into the server's actual command dispatch — Brigadier on Paper, reflection into `CommandMap` on Bukkit. See [ARCHITECTURE.md](ARCHITECTURE.md). |
+| `ServerUtil` | `isPaper()` / `isFolia()` — runtime platform detection via `Class.forName` probing, used where shared `common` code needs to branch without a compile-time Paper dependency (e.g. `/killall` on Folia). |
+| `PlayerUtil` | `isVanished(player)` / `isVisible(player)` — metadata-based check compatible with EssentialsX/SuperVanish-style vanish plugins, used to suppress AFK/chat broadcasts for vanished players. `onlineSnapshot()` — a copy of the online players, safe to iterate from any region. `onOwningRegion(target, action[, sender])` — runs an action on the target's region; with a sender, tells it `target-left` if the target left first. See [FOLIA.md](FOLIA.md). |
+| `ColorUtil` | `colorize(text)` — turns `&` and `&#RRGGBB` codes into legacy `§` codes, without the deprecated `ChatColor`. Used by `LangUtil` and `ChatFormatter`. |
+
+## Platform interfaces (`common/.../platform/`) and their implementations
+
+`common` declares these interfaces; `paper` and `bukkit` implement them, and the entry
+point installs them through `VeltoCore` (see [ARCHITECTURE.md](ARCHITECTURE.md)).
+
+| Interface (holder) | Paper | Bukkit | Role |
+|---|---|---|---|
+| `VeltoScheduler`, `VeltoTask` (`Schedulers`) | `FoliaScheduler` | `BukkitSchedulerAdapter` | All scheduling and teleports — see [FOLIA.md](FOLIA.md). |
+| `VeltoMessenger`, `TextPart` (`Messengers`) | `AdventureMessenger` | `BukkitMessenger` | Renders and sends `lang.yml` messages, titles, action bars, boss bars. |
+| `CommandRegistrar` | `PaperCommandRegistrar` | `BukkitCommandRegistrar` | Registers commands (+ `commands.yml` enable flag and aliases). |
+| `CommandAbstraction` (`CommandAbstractions`) | `PaperCommandAbstraction` | `BukkitCommandAbstraction` | Actions only some platforms can do (today: open an anvil). |
+| `VeltoPlatform` | `VeltoPaper` | `VeltoBukkit` | What the entry point gives `VeltoCore`: the implementations above, startup log, chat listener, command registration. |
+
+Each platform also has its own `managers/CommandManager` (the commands it registers) and
+`managers/ChatManager` (maps its chat event to `ChatFormatter`).
 
 ## Integrations (`common/.../integrations/`)
 

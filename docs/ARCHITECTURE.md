@@ -5,7 +5,8 @@
 Velto is a 3-module Gradle build (`settings.gradle`: `common`, `bukkit`, `paper`),
 producing two independent, standalone plugin jars. There is no "core jar + platform
 add-on" runtime relationship — `bukkit` and `paper` each bundle their own copy of
-`common`'s compiled classes via Shadow (`shadowJar`, `mergeServiceFiles()`). A server
+`common`'s compiled classes and default resources via Shadow (`shadowJar`,
+`mergeServiceFiles()`). A server
 installs exactly one of the two jars.
 
 ```

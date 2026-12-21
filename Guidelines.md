@@ -21,15 +21,19 @@ This file provides guidance for Claude Code/ChatGPT Codex when working in this r
 ## Module Structure
 
 ```
-common/   # Shared code (commands, listeners, managers, utils) — targets Bukkit/Spigot API
-bukkit/   # Bukkit/Spigot-specific plugin entry point
-paper/    # Paper-specific entry point + Paper-only commands (e.g. /anvil)
+common/   # All shared code and default resources: every command (Paper-only ones included),
+          # listeners, managers, utils, VeltoCore, and the platform interfaces — targets Bukkit/Spigot API
+bukkit/   # Spigot entry point + implementations of the common interfaces (scheduler, messages,
+          # command registration, chat event)
+paper/    # Paper/Folia entry point + the same implementations on Paper's APIs
 ```
 
 Key classes:
-- `common/.../VeltoPlugin.java` — shared plugin bootstrap
-- `paper/.../VeltoPaper.java` — Paper entry point
-- `paper/.../managers/CommandManager.java` — dynamic command registration
+- `common/.../VeltoCore.java` — the enable/disable sequence shared by both platforms
+- `common/.../VeltoPlugin.java` — shared plugin handle (`VeltoPlugin.get()`)
+- `common/.../platform/` — the interfaces paper/bukkit implement (`VeltoScheduler`, `VeltoMessenger`, `CommandRegistrar`, `CommandAbstraction`, `VeltoPlatform`)
+- `paper/.../VeltoPaper.java`, `bukkit/.../VeltoBukkit.java` — entry points, implement `VeltoPlatform`
+- `paper/.../managers/CommandManager.java`, `bukkit/.../managers/CommandManager.java` — the commands each platform registers
 - `common/.../commands/BaseCommand.java` — base class all commands extend
 
 ## Build
@@ -49,9 +53,9 @@ Do NOT run `./gradlew build` at the root — it is intentionally blocked.
 ## Adding a New Command
 
 1. Create `SomeCommand.java` in `common/src/main/java/com/aven0x/Velto/commands/` extending `BaseCommand`.
-2. Register it in the appropriate `CommandManager`.
-3. Add the permission node and default message entries to `lang.yml` and `commands.yml`.
-4. If Paper-only (requires Paper API), put it under `paper/` instead.
+2. Register it in both `CommandManager`s (`r.registerEnabled("name", SomeCommand::new)`), or only in Paper's for a Paper-only bonus command.
+3. Add its entry to `commands.yml`, its messages to `lang.yml` (both in `common/src/main/resources/`) and its permission node to `common/permissions.txt`.
+4. If it needs a Paper-only API, keep the class in `common` and reach the API through `CommandAbstraction` (implemented in paper and bukkit). Full guide: [`docs/EXTENDING.md`](docs/EXTENDING.md).
 
 ## Configuration Files
 

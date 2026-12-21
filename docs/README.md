@@ -44,13 +44,16 @@ read these docs to understand *how* the code works.
 Velto is a multi-module Gradle project:
 
 ```
-common/   shared code — nearly everything (commands, managers, listeners, utils) lives here
-bukkit/   Bukkit/Spigot entry point — reflection-based command registration
-paper/    Paper entry point — Brigadier-based command registration + Paper-only commands
+common/   shared code — every command, manager, listener, util, the chat logic, the
+          enable/disable sequence (VeltoCore), the default YAML files and the platform interfaces
+bukkit/   Spigot entry point + implementations of the platform interfaces
+          (reflection-based command registration, BungeeCord chat, BukkitScheduler)
+paper/    Paper/Folia entry point + implementations of the platform interfaces
+          (Brigadier command registration, Adventure, Folia region schedulers)
 ```
 
 Both `bukkit` and `paper` depend on `common` and produce their own standalone shaded
-jar. A server runs **one or the other**, never both. Almost every behavioral class
-(every command, every manager) is written once in `common` and shared; only the plumbing
-that differs between the two server APIs (command registration, chat events) is
-duplicated per-platform. See [ARCHITECTURE.md](ARCHITECTURE.md) for the full picture.
+jar. A server runs **one or the other**, never both. All behaviour is written once in
+`common`; `bukkit` and `paper` only implement the interfaces of `common/.../platform/`
+for the APIs that differ (scheduling, messages, command registration, chat events, the
+anvil GUI). See [ARCHITECTURE.md](ARCHITECTURE.md) for the full picture.
