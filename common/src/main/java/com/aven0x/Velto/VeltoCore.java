@@ -11,7 +11,7 @@ import com.aven0x.Velto.managers.AutoMsgManager;
 import com.aven0x.Velto.managers.ChatFormatter;
 import com.aven0x.Velto.managers.EconomyManager;
 import com.aven0x.Velto.managers.KitManager;
-import com.aven0x.Velto.managers.PlaceholderManager;
+import com.aven0x.Velto.integrations.PlaceholderManager;
 import com.aven0x.Velto.managers.TeleportManager;
 import com.aven0x.Velto.managers.UserdataManager;
 import com.aven0x.Velto.managers.WarpManager;

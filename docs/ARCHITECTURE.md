@@ -17,7 +17,7 @@ Velto/
 │       ├── commands/       every /command (extends BaseCommand), Paper-only ones included
 │       ├── managers/       stateful singletons (TeleportManager, UserdataManager, EconomyManager, ...)
 │       ├── listeners/      Bukkit event listeners
-│       ├── integrations/   optional soft-dependency hooks (Vault)
+│       ├── integrations/   optional soft-dependency hooks (Vault, PlaceholderAPI)
 │       ├── platform/       the platform SPIs: scheduler (VeltoScheduler, VeltoTask, Schedulers — see FOLIA.md)
 │       │                   messaging (VeltoMessenger, TextPart, Messengers) and commands
 │       │                   (CommandRegistrar, CommandAbstraction, CommandAbstractions),

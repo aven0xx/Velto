@@ -1,5 +1,10 @@
-package com.aven0x.Velto.managers;
+package com.aven0x.Velto.integrations;
 
+import com.aven0x.Velto.managers.AfkManager;
+import com.aven0x.Velto.managers.EconomyManager;
+import com.aven0x.Velto.managers.GodManager;
+import com.aven0x.Velto.managers.HomeManager;
+import com.aven0x.Velto.managers.KitManager;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;

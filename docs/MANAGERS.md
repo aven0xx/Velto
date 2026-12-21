@@ -48,7 +48,6 @@ All five below are pure `ConcurrentHashMap`/`Set`-backed, not persisted (see
 | Class | Role |
 |---|---|
 | `AutoMsgManager` | Periodic broadcast rotation (random or sequential) from `config.yml: auto-messages`, driven by a repeating timer on the global scheduler (a `VeltoTask` — a broadcast belongs to no region). Instance-based (not static) so `/veltoreload` can `restart()` it cleanly. |
-| `PlaceholderManager` | Registers `%velto_*%` placeholders with PlaceholderAPI *if installed* (`registerExpansion()` checks `isPluginEnabled("PlaceholderAPI")` before ever touching a PAPI class — see [EXTENDING.md](EXTENDING.md#adding-an-optional-soft-dependency) for why this ordering matters). Holds its own registry (`registerPlaceholder`/`unregisterPlaceholder`) so other managers can contribute placeholders without depending on PAPI directly. See [PLACEHOLDERS.md](PLACEHOLDERS.md) for the full `%velto_*%` catalog. |
 | `AtMentionHandler` | Parses `@player message` chat input into a private message; called by `ChatFormatter` and by `MsgCommand`'s underlying logic. |
 | `ChatFormatter` (`common/.../managers/`) | Chat formatting, group resolution, PlaceholderAPI, ignore check, AFK activity, `@mentions`, join/quit messages — shared by both platforms. |
 | `ChatManager` (platform-specific: `paper`/`bukkit`) | Maps the platform's chat event (`AsyncChatEvent` / `AsyncPlayerChatEvent`) and join/quit messages (`Component` / `String`) to `ChatFormatter` — see [ARCHITECTURE.md](ARCHITECTURE.md). |
@@ -91,5 +90,6 @@ Each platform also has its own `managers/CommandManager` (the commands it regist
 
 | Class | Role |
 |---|---|
+| `PlaceholderManager` (PlaceholderAPI) | Registers `%velto_*%` placeholders with PlaceholderAPI *if installed* (`registerExpansion()` checks `isPluginEnabled("PlaceholderAPI")` before ever touching a PAPI class — see [EXTENDING.md](EXTENDING.md#adding-an-optional-soft-dependency) for why this ordering matters). Holds its own registry (`registerPlaceholder`/`unregisterPlaceholder`) so other managers can contribute placeholders without depending on PAPI directly. See [PLACEHOLDERS.md](PLACEHOLDERS.md) for the full `%velto_*%` catalog. |
 | `VaultHook` | Registers/unregisters `VaultEconomyProvider` with Bukkit's `ServicesManager`, only when Vault is installed **and** `economy.yml`'s toggles allow it. See [ECONOMY.md](ECONOMY.md). |
 | `VaultEconomyProvider` | Full implementation of Vault's `Economy` interface (43 methods), delegating every balance operation to `EconomyManager`. |
