@@ -39,7 +39,8 @@ Velto/
 │       ├── platform/AdventureMessenger.java   VeltoMessenger on Adventure
 │       ├── platform/PaperCommandRegistrar.java  CommandRegistrar on Paper's Brigadier lifecycle API
 │       └── platform/PaperCommandAbstraction.java  CommandAbstraction on Paper (openAnvil)
-├── build.gradle           root: shared repos, blocks the root `build` task on purpose
+├── build.gradle           root: repos, Java 21, shared dependencies, jar setup; blocks the root `build` task
+├── gradle/libs.versions.toml  every dependency and plugin version
 ├── settings.gradle        declares the 3 modules
 └── docs/                  you are here
 ```

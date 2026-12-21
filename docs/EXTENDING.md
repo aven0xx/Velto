@@ -160,13 +160,13 @@ Precedent: `PlaceholderManager` (PlaceholderAPI) and `VaultHook`/`VaultEconomyPr
 (Vault) — see [ECONOMY.md](ECONOMY.md#vault-integration) for the full class-loading
 safety explanation.
 
-1. **Add the dependency as `compileOnly`** in all three `build.gradle` files
-   (`common`, `bukkit`, `paper`) — `compileOnly` scope doesn't propagate transitively,
-   so each module needs its own declaration even though only `common` might reference
-   the classes directly. Add the Maven repo it comes from (per-module `repositories`
-   block) if it's not already covered by the root `allprojects` block.
+1. **Add the dependency as `compileOnly`**: its version in `gradle/libs.versions.toml`,
+   the `compileOnly` line next to PlaceholderAPI and Vault in the root `build.gradle`
+   (`subprojects` block), and its Maven repository in the root `allprojects` block if
+   it isn't already there. `compileOnly` keeps it out of the jars: the server provides
+   it when installed.
 2. **Isolate every reference to the optional plugin's classes inside a dedicated
-   class** (or a narrowly-scoped method), and **guard every entry point into that
+   class in `common/.../integrations/`** (or a narrowly-scoped method), and **guard every entry point into that
    class with `Bukkit.getPluginManager().isPluginEnabled("PluginName")`** before the
    guarded code ever instantiates a class implementing/extending one of the optional
    plugin's types, or touches a `.class` literal of one. The JVM resolves those

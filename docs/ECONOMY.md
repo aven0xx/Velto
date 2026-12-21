@@ -114,7 +114,8 @@ end clamp to the last page; a non-numeric page argument falls back to page 1.
 
 `VaultHook`/`VaultEconomyProvider` reference `net.milkbowl.vault.economy.Economy` (and
 related types), added as a `compileOnly` Gradle dependency (via JitPack,
-`com.github.MilkBowl:VaultAPI:1.7`) in all three modules. `compileOnly` means those
+`com.github.MilkBowl:VaultAPI:1.7`), declared once in the root `build.gradle` for every
+module (version in `gradle/libs.versions.toml`). `compileOnly` means those
 classes exist at *compile* time but are not bundled into the shaded jar — at
 *runtime*, they only exist if the Vault plugin itself is installed on the server and
 provides them.
